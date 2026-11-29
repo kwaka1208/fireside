@@ -1,115 +1,140 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">
   <!--
     Fireside の既定の OGP 画像の元データ。web/ogp-default.png はこの SVG から書き出す。
-    書体は Klee One（Google Fonts）。書き出し方は README の「SNS での見え方（OGP）」を参照
+    書体は Dela Gothic One と Alfa Slab One（どちらも Google Fonts）。書き出し方は README の「SNS での見え方（OGP）」を参照
   -->
   <defs>
-    <!-- 色鉛筆の線：輪郭を少し揺らし、紙の目でかすれさせる -->
-    <filter id="pencil" x="-10%" y="-10%" width="120%" height="120%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="warp"/>
-      <feDisplacementMap in="SourceGraphic" in2="warp" scale="6" xChannelSelector="R" yChannelSelector="G" result="wobbly"/>
-      <feTurbulence type="fractalNoise" baseFrequency="1.6 0.35" numOctaves="2" seed="9" result="grain"/>
-      <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 2.25" result="grainAlpha"/>
-      <feComposite in="wobbly" in2="grainAlpha" operator="in"/>
+    <!-- 印刷のかすれ：塗りに細かい点を抜く -->
+    <filter id="print" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" result="noise"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 2.65" result="mask"/>
+      <feComposite in="SourceGraphic" in2="mask" operator="in"/>
     </filter>
-    <!-- 塗り：斜めのハッチング -->
-    <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
-      <rect width="7" height="7" fill="#fff" fill-opacity="0"/>
-      <line x1="0" y1="0" x2="0" y2="7" stroke="#000" stroke-width="2.2" stroke-opacity="0.26"/>
-    </pattern>
+    <filter id="print-text" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="8" result="noise"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 2.9" result="mask"/>
+      <feComposite in="SourceGraphic" in2="mask" operator="in"/>
+    </filter>
     <!-- 紙の地 -->
     <filter id="paper" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="2" result="noise"/>
-      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 -0.9 0.55"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" seed="2"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.36  0 0 0 0 0.25  0 0 0 -1 0.6"/>
     </filter>
-    <radialGradient id="vignette" cx="50%" cy="50%" r="75%">
-      <stop offset="60%" stop-color="#3d2a1c" stop-opacity="0"/>
-      <stop offset="100%" stop-color="#3d2a1c" stop-opacity="0.28"/>
-    </radialGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#f2b25c" stop-opacity="0.75"/>
-      <stop offset="100%" stop-color="#f2b25c" stop-opacity="0"/>
-    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="3" dy="5" stdDeviation="4" flood-color="#5b4a36" flood-opacity="0.25"/>
+    </filter>
+    <path id="badge-arc" d="M 1040 118 m -51 0 a 51 51 0 1 1 102 0 a 51 51 0 1 1 -102 0"/>
   </defs>
 
   <!-- 背景 -->
-  <rect width="1200" height="630" fill="#efe2c8"/>
-  <rect width="1200" height="630" filter="url(#paper)" opacity="0.5"/>
-  <rect width="1200" height="630" fill="url(#vignette)"/>
+  <rect width="1200" height="630" fill="#efe6d2"/>
+  <rect width="1200" height="630" filter="url(#paper)" opacity="0.45"/>
 
-  <!-- 枠（二重線） -->
-  <g fill="none" stroke="#6b4a33" filter="url(#pencil)">
-    <rect x="30" y="30" width="1140" height="570" rx="10" stroke-width="3"/>
-    <rect x="42" y="42" width="1116" height="546" rx="6" stroke-width="1.6" opacity="0.7"/>
+  <!-- 左：暖炉のステッカー -->
+  <g transform="rotate(-3 300 316)">
+    <rect x="66" y="52" width="468" height="528" rx="26" fill="#fbf6ea" filter="url(#shadow)"/>
+    <g filter="url(#print)">
+      <!-- 壁と床 -->
+      <rect x="82" y="68" width="436" height="496" rx="16" fill="#8fadb4"/>
+      <path d="M82 456 H518 V548 a16 16 0 0 1 -16 16 H98 a16 16 0 0 1 -16 -16 Z" fill="#e8cf9c"/>
+      <!-- 壁の模様（小さな点） -->
+      <g fill="#a9c1c6">
+        <circle cx="120" cy="110" r="4"/><circle cx="180" cy="140" r="4"/><circle cx="480" cy="110" r="4"/><circle cx="420" cy="140" r="4"/>
+        <circle cx="120" cy="200" r="4"/><circle cx="480" cy="200" r="4"/><circle cx="120" cy="290" r="4"/><circle cx="480" cy="290" r="4"/>
+        <circle cx="120" cy="380" r="4"/><circle cx="480" cy="380" r="4"/>
+      </g>
+
+      <!-- 塗り（線より少しずらして、版ずれの感じを出す） -->
+      <g transform="translate(3 2)">
+        <rect x="150" y="196" width="300" height="252" fill="#d8602f"/>
+        <rect x="132" y="170" width="336" height="28" rx="3" fill="#3f7c7f"/>
+        <path d="M214 448 V330 A86 86 0 0 1 386 330 V448 Z" fill="#2f2b2b"/>
+        <rect x="126" y="446" width="348" height="22" rx="3" fill="#6d7f8c"/>
+        <!-- 炎 -->
+        <path d="M300 438 C252 428 246 384 270 356 C274 378 286 384 286 384 C280 352 296 320 324 302 C320 336 344 352 344 378 C352 370 354 356 352 346 C376 374 372 428 300 438 Z" fill="#e7a23a"/>
+        <path d="M302 434 C276 426 274 400 288 382 C292 396 302 400 302 400 C300 378 310 360 322 352 C322 376 338 390 334 410 C330 426 318 432 302 434 Z" fill="#f6e3b4"/>
+        <!-- 薪 -->
+        <rect x="236" y="424" width="132" height="18" rx="9" fill="#9a5b34"/>
+        <!-- 炉棚の上 -->
+        <rect x="160" y="120" width="56" height="50" fill="#f6efdf"/>
+        <rect x="168" y="128" width="40" height="34" fill="#e7a23a"/>
+        <rect x="282" y="134" width="36" height="36" rx="4" fill="#f6efdf"/>
+        <path d="M384 170 L390 140 H430 L436 170 Z" fill="#d8602f"/>
+        <path d="M410 140 C404 118 390 110 378 110 C384 126 396 136 410 140 Z M410 140 C414 116 430 106 444 104 C438 122 424 136 410 140 Z" fill="#8d9a4f"/>
+        <!-- ラグとねこ -->
+        <ellipse cx="300" cy="518" rx="176" ry="30" fill="#a3ad62"/>
+        <path d="M372 524 C360 524 356 500 366 478 C372 464 378 456 380 448 L420 448 C422 456 428 464 434 478 C444 500 440 524 428 524 Z" fill="#e7a23a"/>
+        <circle cx="400" cy="436" r="24" fill="#e7a23a"/>
+      </g>
+
+      <!-- 線 -->
+      <g fill="none" stroke="#2e2b2a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="150" y="196" width="300" height="252"/>
+        <rect x="132" y="170" width="336" height="28" rx="3"/>
+        <path d="M214 448 V330 A86 86 0 0 1 386 330 V448"/>
+        <rect x="126" y="446" width="348" height="22" rx="3"/>
+        <!-- レンガ -->
+        <g stroke-width="2.5">
+          <path d="M150 232 H214 M386 232 H450 M150 268 H200 M400 268 H450 M150 304 H204 M396 304 H450 M150 340 H212 M388 340 H450 M150 376 H214 M386 376 H450 M150 412 H214 M386 412 H450"/>
+          <path d="M182 196 V232 M240 196 V230 M300 196 V226 M360 196 V230 M418 196 V232 M176 232 V268 M424 232 V268 M186 268 V304 M414 268 V304 M178 304 V340 M422 304 V340 M188 340 V376 M412 340 V376 M178 376 V412 M422 376 V412 M190 412 V448 M410 412 V448"/>
+        </g>
+        <!-- 炎 -->
+        <path d="M300 438 C252 428 246 384 270 356 C274 378 286 384 286 384 C280 352 296 320 324 302 C320 336 344 352 344 378 C352 370 354 356 352 346 C376 374 372 428 300 438 Z"/>
+        <path d="M302 434 C276 426 274 400 288 382 C292 396 302 400 302 400 C300 378 310 360 322 352 C322 376 338 390 334 410 C330 426 318 432 302 434 Z" stroke-width="2.5"/>
+        <rect x="236" y="424" width="132" height="18" rx="9"/>
+        <path d="M250 433 h10 M330 433 h20" stroke-width="2.5"/>
+        <!-- 額 -->
+        <rect x="160" y="120" width="56" height="50"/>
+        <rect x="168" y="128" width="40" height="34" stroke-width="2.5"/>
+        <path d="M172 158 L184 144 L192 152 L198 146 L204 158" stroke-width="2.5"/>
+        <!-- マグ -->
+        <rect x="282" y="134" width="36" height="36" rx="4"/>
+        <path d="M318 142 h6 a8 8 0 0 1 0 16 h-6" stroke-width="3"/>
+        <path d="M282 150 h36" stroke="#3f7c7f" stroke-width="5"/>
+        <path d="M292 124 c-4 -6 4 -10 0 -16 M306 124 c-4 -6 4 -10 0 -16" stroke-width="2.5"/>
+        <!-- 鉢植え -->
+        <path d="M384 170 L390 140 H430 L436 170 Z"/>
+        <path d="M410 140 C404 118 390 110 378 110 C384 126 396 136 410 140 Z M410 140 C414 116 430 106 444 104 C438 122 424 136 410 140 Z" stroke-width="2.5"/>
+        <!-- ラグ -->
+        <ellipse cx="300" cy="518" rx="176" ry="30"/>
+        <path d="M134 518 H350" stroke="#f6efdf" stroke-width="4" stroke-dasharray="14 10"/>
+        <!-- ねこ（火のほうを向いて座っている後ろ姿） -->
+        <path d="M372 524 C360 524 356 500 366 478 C372 464 378 456 380 448 L420 448 C422 456 428 464 434 478 C444 500 440 524 428 524 Z" fill="#e7a23a"/>
+        <circle cx="400" cy="436" r="24" fill="#e7a23a"/>
+        <path d="M381 422 L380 402 L395 414 M405 414 L420 402 L419 422" fill="#e7a23a"/>
+        <path d="M388 476 q12 6 24 0 M384 496 q16 6 32 0" stroke="#c4731f" stroke-width="3"/>
+        <path d="M432 516 C452 516 462 504 456 490" stroke-width="3.5"/>
+      </g>
+    </g>
   </g>
 
-  <!-- 火の明かり -->
-  <ellipse cx="300" cy="440" rx="230" ry="170" fill="url(#glow)"/>
-
-  <!-- 暖炉 -->
-  <g filter="url(#pencil)" stroke-linejoin="round" stroke-linecap="round">
-    <!-- 炉床 -->
-    <rect x="108" y="516" width="384" height="34" rx="4" fill="#8a7a6a" stroke="#4a3426" stroke-width="3"/>
-    <rect x="108" y="516" width="384" height="34" rx="4" fill="url(#hatch)"/>
-    <!-- 本体（レンガ） -->
-    <rect x="140" y="206" width="320" height="312" fill="#b0603f" stroke="#4a3426" stroke-width="3"/>
-    <rect x="140" y="206" width="320" height="312" fill="url(#hatch)"/>
-    <g stroke="#6e3a26" stroke-width="2" opacity="0.75">
-      <path d="M142 246 H458 M142 286 H458 M142 326 H200 M400 326 H458 M142 366 H200 M400 366 H458 M142 406 H200 M400 406 H458 M142 446 H200 M400 446 H458 M142 486 H200 M400 486 H458"/>
-      <path d="M220 208 V246 M300 208 V246 M380 208 V246 M180 246 V286 M260 246 V286 M340 246 V286 M420 246 V286 M220 286 V326 M300 286 V312 M380 286 V326 M170 326 V366 M430 326 V366 M185 366 V406 M415 366 V406 M170 406 V446 M430 406 V446 M185 446 V486 M415 446 V486 M170 486 V516 M430 486 V516"/>
-    </g>
-    <!-- 火室 -->
-    <path d="M202 518 V388 A98 98 0 0 1 398 388 V518 Z" fill="#3a2920" stroke="#4a3426" stroke-width="3"/>
-    <path d="M202 518 V388 A98 98 0 0 1 398 388 V518 Z" fill="url(#hatch)"/>
-    <!-- 炉棚 -->
-    <rect x="112" y="178" width="376" height="30" rx="4" fill="#7a4b2e" stroke="#4a3426" stroke-width="3"/>
-    <rect x="112" y="178" width="376" height="30" rx="4" fill="url(#hatch)"/>
-    <rect x="126" y="206" width="348" height="10" fill="#5e3a24" stroke="#4a3426" stroke-width="2"/>
-
-    <!-- 火室の中の明かり -->
-    <ellipse cx="300" cy="470" rx="92" ry="70" fill="url(#glow)"/>
-
-    <!-- 薪 -->
-    <g stroke="#3d2a1e" stroke-width="2.5">
-      <rect x="232" y="486" width="140" height="22" rx="11" fill="#8a5a36" transform="rotate(-8 302 497)"/>
-      <rect x="228" y="490" width="140" height="22" rx="11" fill="#9c6a40" transform="rotate(9 298 501)"/>
-      <ellipse cx="236" cy="503" rx="7" ry="10" fill="#d2a777"/>
-      <ellipse cx="366" cy="496" rx="7" ry="10" fill="#d2a777"/>
-    </g>
-    <!-- 炎 -->
-    <path d="M300 488 C250 470 246 430 272 400 C276 424 290 430 290 430 C282 398 296 366 324 346 C318 380 342 396 344 420 C352 410 352 396 350 386 C374 412 372 462 300 488 Z" fill="#d8643a" stroke="#9e3f24" stroke-width="2.5"/>
-    <path d="M302 484 C270 472 268 444 284 424 C288 440 300 444 300 444 C296 420 308 398 322 388 C320 414 340 426 336 450 C334 470 320 480 302 484 Z" fill="#eb9a45"/>
-    <path d="M304 480 C288 472 286 456 294 444 C298 454 306 456 306 456 C306 440 314 428 320 422 C320 442 330 452 326 466 C322 476 314 480 304 480 Z" fill="#f4cd6a"/>
-    <!-- 火の粉 -->
-    <g fill="#eb9a45">
-      <circle cx="262" cy="372" r="3"/>
-      <circle cx="350" cy="356" r="2.5"/>
-      <circle cx="318" cy="324" r="2"/>
-    </g>
-
-    <!-- 炉棚の上：ろうそく、時計、鉢植え -->
-    <g stroke="#4a3426" stroke-width="2.5">
-      <rect x="150" y="132" width="16" height="46" rx="3" fill="#efe0bf"/>
-      <path d="M158 132 C152 122 156 112 158 106 C160 112 165 122 158 132 Z" fill="#eb9a45" stroke="#9e3f24" stroke-width="2"/>
-      <rect x="182" y="144" width="14" height="34" rx="3" fill="#efe0bf"/>
-      <path d="M189 144 C184 136 187 128 189 123 C191 128 195 136 189 144 Z" fill="#eb9a45" stroke="#9e3f24" stroke-width="2"/>
-
-      <rect x="262" y="122" width="76" height="56" rx="26" fill="#8f6a3e"/>
-      <circle cx="300" cy="150" r="20" fill="#f3e6c9"/>
-      <path d="M300 150 V136 M300 150 L311 156" stroke-width="2.5"/>
-
-      <path d="M398 178 L404 146 H446 L452 178 Z" fill="#a8553a"/>
-      <path d="M425 146 C420 126 404 116 392 116 C398 130 410 140 425 146 Z" fill="#7d8a55"/>
-      <path d="M425 146 C428 124 444 110 460 108 C454 126 440 140 425 146 Z" fill="#6c7a48"/>
-      <path d="M425 146 C424 128 426 112 430 98 C436 116 434 132 425 146 Z" fill="#8a9a5e"/>
-    </g>
+  <!-- 右上：丸いバッジ -->
+  <g transform="rotate(10 1040 118)" filter="url(#shadow)">
+    <circle cx="1040" cy="118" r="76" fill="#fbf6ea"/>
+  </g>
+  <g transform="rotate(10 1040 118)" filter="url(#print)">
+    <circle cx="1040" cy="118" r="68" fill="#e7a23a"/>
+    <circle cx="1040" cy="118" r="68" fill="none" stroke="#2e2b2a" stroke-width="3"/>
+    <circle cx="1040" cy="118" r="36" fill="#d8602f" stroke="#2e2b2a" stroke-width="3"/>
+    <text font-family="'Alfa Slab One', serif" font-size="13" fill="#2e2b2a">
+      <textPath xlink:href="#badge-arc" href="#badge-arc" startOffset="0" textLength="306" lengthAdjust="spacing">FOR SMALL GROUPS ★ FIRESIDE ★</textPath>
+    </text>
+    <path d="M1040 140 C1026 136 1022 122 1030 110 C1032 118 1038 120 1038 120 C1036 108 1042 98 1050 92 C1050 104 1058 112 1056 124 C1054 134 1048 140 1040 140 Z" fill="#f6e3b4" stroke="#2e2b2a" stroke-width="2.5" stroke-linejoin="round"/>
   </g>
 
-  <!-- 文字 -->
-  <g font-family="'Klee One', 'Zen Kurenaido', 'Hiragino Maru Gothic ProN', serif" fill="#4a3426">
-    <text x="600" y="292" font-size="72" font-weight="600" letter-spacing="4">火を囲む距離で</text>
-    <text x="600" y="392" font-size="72" font-weight="600" letter-spacing="4">話そう</text>
+  <!-- 右：文字 -->
+  <g font-family="'Dela Gothic One', 'Hiragino Sans', sans-serif" fill="#2e2b2a" filter="url(#print-text)">
+    <text x="594" y="262" font-size="74" letter-spacing="2"><tspan fill="#d8602f">火</tspan>を囲む距離で</text>
+    <text x="594" y="362" font-size="74" letter-spacing="2">話そう</text>
   </g>
-  <path d="M602 448 C700 442 800 452 900 444" fill="none" stroke="#c0703f" stroke-width="3" stroke-linecap="round" filter="url(#pencil)"/>
-  <text x="602" y="506" font-family="'Klee One', 'Hiragino Maru Gothic ProN', serif" font-size="34" font-weight="600" letter-spacing="6" fill="#8a5a36">Fireside</text>
+
+  <!-- 右下：ラベル -->
+  <g transform="rotate(-2 760 446)">
+    <rect x="590" y="410" width="340" height="72" rx="10" fill="#fbf6ea" filter="url(#shadow)"/>
+    <g filter="url(#print)">
+      <rect x="598" y="418" width="324" height="56" rx="6" fill="#3f7c7f"/>
+      <rect x="606" y="426" width="308" height="40" rx="4" fill="none" stroke="#f6efdf" stroke-width="2" stroke-dasharray="6 5"/>
+      <text x="760" y="458" text-anchor="middle" font-family="'Alfa Slab One', serif" font-size="30" letter-spacing="5" fill="#f6efdf">FIRESIDE</text>
+    </g>
+  </g>
 </svg>
