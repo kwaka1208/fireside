@@ -154,7 +154,7 @@ GitHub Actions が Firestore を読み書きするための鍵を作ります。
 | Firebase ルール管理者（`roles/firebaserules.admin`） | セキュリティルールのデプロイ |
 | Cloud Datastore インデックス管理者（`roles/datastore.indexAdmin`） | インデックスのデプロイ |
 | Cloud Datastore ユーザー（`roles/datastore.user`） | メールの送信と、送ったことの記録 |
-| Service Usage ユーザー（`roles/serviceusage.serviceUsageConsumer`） | Firestore の API が有効か確かめる |
+| Service Usage コンシューマー（`roles/serviceusage.serviceUsageConsumer`） | Firestore の API が有効か確かめる |
 
 4. 作成したサービスアカウントを開き、**鍵** タブ → **鍵を追加** → **新しい鍵を作成** → **JSON** を選びます。JSON ファイルがダウンロードされます。
 
