@@ -261,7 +261,7 @@ function RegistrationPanel({ event, status, me, comment, registered }: Registrat
             disabled={busy}
             multiline
             rows={3}
-            help={`ひとことや、連絡があれば書いてください（任意。${LIMITS.registrationComment} 文字まで）。コメントは参加者の一覧に出て、メンバー全員が見られます。`}
+            help={`ひとことや、連絡があれば書いてください（任意。${LIMITS.registrationComment} 文字まで）。コメントは参加者の一覧に出て、メンバー全員が見られます。アレルギーや持病など、健康のことは書かずに、メニューの「問い合わせ」から管理者に伝えてください。`}
           />
           <button type="button" className="button-primary" disabled={busy} onClick={() => apply.mutate()}>
             申し込む
