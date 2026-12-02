@@ -1695,4 +1695,7 @@ img.avatar {
 .notice-warning ul {
   margin: 0;
   padding-left: 1.2em;
+/* チェックボックスのラベルの下に、説明を改行して出す */
+.help.block {
+  display: block;
 }

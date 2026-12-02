@@ -247,7 +247,7 @@ service cloud.firestore {
       }
       allow delete: if movingFrom(uid) && existsAfter(memberPath(request.auth.uid));
 
-      allow update: if isChangingRole() || isEditingOwnProfile(uid) || isEditingTags();
+      allow update: if isChangingRole() || isEditingOwnProfile(uid) || isEditingTags() || isEditingOwnMailPrefs(uid);
 
       // 管理者が、メンバーのタグ（グループの中での分類）を付け直す。1 人 10 個まで。
       // タグ 1 つの文字数（20 文字まで）は、ルールでは確かめられないので画面で確かめる
@@ -267,6 +267,16 @@ service cloud.firestore {
       }
 
       // 本人が、マイページで自分の本名とニックネームを変える。役割やメールアドレスは変えられない
+      // 本人が、メールの受け取り方を変える。noAnnouncements：お知らせ（イベントのお知らせ、メンバー全員へのメール）を受け取らない。
+      // boardDigest：掲示板の週 1 回のまとめを受け取る。どちらも、ないときは false とみなす
+      function isEditingOwnMailPrefs(uid) {
+        return signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['noAnnouncements', 'boardDigest'])
+          && request.resource.data.get('noAnnouncements', false) is bool
+          && request.resource.data.get('boardDigest', false) is bool;
+      }
+
       function isEditingOwnProfile(uid) {
         return signedIn()
           && request.auth.uid == uid
@@ -476,11 +486,18 @@ service cloud.firestore {
     match /topics/{topicId} {
       allow read: if isMember() && (boardOn() || isAdmin() || readingMyOldPost());
 
-      // 最後の投稿日時（lastPostedAt）は作成日時から始める。lastReplyId は返信がつくまで null
+      // 最後の投稿日時（lastPostedAt）は作成日時から始める。lastReplyId は返信がつくまで null。
+      // イベントについての話題は、公開中のイベントの ID（eventId）を付けられる
       allow create: if isMember()
         && boardOn()
-        && exactKeys(request.resource.data,
+        && request.resource.data.keys().hasOnly(
+          ['uid', 'nickname', 'title', 'body', 'createdAt', 'lastPostedAt', 'lastReplyId', 'eventId'])
+        && request.resource.data.keys().hasAll(
           ['uid', 'nickname', 'title', 'body', 'createdAt', 'lastPostedAt', 'lastReplyId'])
+        && (!('eventId' in request.resource.data)
+          || (request.resource.data.eventId is string
+            && exists(eventPath(request.resource.data.eventId))
+            && get(eventPath(request.resource.data.eventId)).data.published == true))
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.nickname == get(memberPath(request.auth.uid)).data.nickname
         && text(request.resource.data.title, 1, 100)

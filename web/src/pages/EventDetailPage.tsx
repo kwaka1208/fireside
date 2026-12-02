@@ -22,6 +22,10 @@ import { downloadText } from '@/lib/download';
 import { listDirectory } from '@/lib/directory';
 import { directoryKeys } from '@/lib/directoryKeys';
 import { isAdminRole, type Member } from '@/lib/membership';
+import { listEventTopics } from '@/lib/board';
+import { boardKeys } from '@/lib/boardKeys';
+import { isBoardEnabled } from '@/lib/group';
+import { useSession } from '@/session/SessionProvider';
 import { LIMITS } from '@/lib/limits';
 import {
   cancelRegistration,
@@ -138,6 +142,7 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
         <RegistrationPanel event={event} status={status} me={me} comment={registration?.comment} registered={registered} />
 
         {event.published && <Attendees eventId={event.id} me={me} registration={registration} />}
+        {event.published && <EventTopics eventId={event.id} />}
 
         {isAdminRole(me.role) && (
           <Link to={`/admin/events/${event.id}`} className="button-secondary">
@@ -386,6 +391,41 @@ function WaitlistPanel({ event, me, onChanged }: { event: EventDoc; me: Member; 
         </>
       )}
     </div>
+  );
+}
+
+/** このイベントについての掲示板の話題と、話題を立てるリンク。掲示板を使わないグループでは出さない */
+function EventTopics({ eventId }: { eventId: string }) {
+  const { state } = useSession();
+  const enabled = state.status === 'ready' && state.session.kind === 'member' && isBoardEnabled(state.session.group);
+  const topics = useQuery({ queryKey: boardKeys.eventTopics(eventId), queryFn: () => listEventTopics(db, eventId), enabled });
+  if (!enabled || topics.isPending) return null;
+  if (topics.isError) return <LoadError />;
+  return (
+    <section className="card stack" aria-labelledby="event-topics-title">
+      <h2 className="card-title" id="event-topics-title">
+        掲示板
+      </h2>
+      {topics.data.length === 0 ? (
+        <p className="help">このイベントについての話題は、まだありません。持ち物の相談や、終わったあとの感想などに使えます。</p>
+      ) : (
+        <ul className="list">
+          {topics.data.map((t) => (
+            <li key={t.id}>
+              <Link to={`/board/${t.id}`}>{t.title}</Link>
+              <span className="help">
+                {' '}
+                ・ {t.nickname}
+                {t.lastPostedAt && ` ・ ${formatDateTime(t.lastPostedAt.toDate())}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to={`/board/new?event=${eventId}`} className="button-secondary">
+        このイベントについて話題を立てる
+      </Link>
+    </section>
   );
 }
 

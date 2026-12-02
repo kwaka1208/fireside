@@ -8,6 +8,7 @@ import { FieldValue, Timestamp, type DocumentReference, type Firestore } from 'f
 import {
   adminMail,
   applicationsMail,
+  boardDigestMail,
   boardMail,
   confirmationMail,
   inquiryMail,
@@ -16,13 +17,14 @@ import {
   waitlistMail,
   welcomeMail,
   type ApplicantSummary,
+  type DigestTopic,
   type EventSummary,
   type Mail,
   type PostSummary,
   type RegistrationSummary,
   type WaitlistSummary,
 } from './messages';
-import { isReminderDue, wasReminded } from './time';
+import { digestWindow, isReminderDue, wasReminded } from './time';
 
 export interface Recipient {
   name: string;
@@ -46,6 +48,9 @@ export interface NotifyOptions {
 
 export const DEFAULT_REMINDER_HOUR = 18;
 
+/** 掲示板の週 1 回のまとめを送り始める、月曜日の時刻（日本時間の時） */
+export const DIGEST_HOUR = 8;
+
 /** REMINDER_HOUR を読む。空なら既定の時刻 */
 export function parseReminderHour(value: string | undefined): number {
   if (value === undefined || value.trim() === '') return DEFAULT_REMINDER_HOUR;
@@ -65,6 +70,7 @@ export type DeliveryKind =
   | 'registrations'
   | 'board'
   | 'waitlist'
+  | 'digest'
   | 'mail'
   | 'inquiry';
 
@@ -363,6 +369,32 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
   }
   if (!dryRun && (boardSince === undefined || result.notifiedPosts > 0 || newPosts.length === 0)) {
     await stateRef.set({ boardCheckedAt: cutoff }, { merge: true });
+  }
+
+  // 掲示板の週 1 回のまとめ：受け取る設定（boardDigest）にした人に、月曜日の朝、先週書き込みのあった話題を送る。
+  // 送った週は members の digestSentFor に覚える（届かなかった人には、次の回に送り直す）。掲示板を使わないときは送らない
+  const digest = digestWindow(now, DIGEST_HOUR);
+  const readers = members.filter((m) => m.get('boardDigest') === true && m.get('digestSentFor') !== digest?.week);
+  if (digest && readers.length > 0 && group.get('boardEnabled') !== false) {
+    const from = Timestamp.fromDate(digest.from);
+    const to = Timestamp.fromDate(digest.to);
+    const topics: DigestTopic[] = [];
+    const active = await db.collection('topics').where('lastPostedAt', '>=', from).orderBy('lastPostedAt', 'desc').get();
+    for (const topic of active.docs) {
+      const created: Timestamp | null = topic.get('createdAt') ?? null;
+      const isNew = created != null && created.toMillis() >= from.toMillis() && created.toMillis() < to.toMillis();
+      const replies = await topic.ref.collection('replies').where('createdAt', '>=', from).where('createdAt', '<', to).get();
+      if (isNew || replies.size > 0) topics.push({ topicId: topic.id, title: topic.get('title'), isNew, replies: replies.size });
+    }
+    for (const member of readers) {
+      if (topics.length > 0) {
+        const recipient = { name: member.get('realName'), email: member.get('email') };
+        const mail = boardDigestMail(groupName, siteUrl, member.get('nickname'), topics);
+        if (!(await deliver({ kind: 'digest', uid: member.id }, recipient, mail))) continue;
+      }
+      // 書き込みのない週は送らずに、送ったことにする
+      if (!dryRun) await update(member.ref, { digestSentFor: digest.week });
+    }
   }
 
   // 管理者のメール：送信待ちのものを、書いた順に宛先へ 1 人ずつ送る（ほかの人のアドレスが見えないように）。
