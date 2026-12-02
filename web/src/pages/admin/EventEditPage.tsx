@@ -7,6 +7,8 @@ import { useAdminMember } from '@/components/RequireAdmin';
 import { Loading, LoadError } from '@/components/Status';
 import { TextField } from '@/components/TextField';
 import { announcementMail, announcementRecipients, eventPageUrl } from '@/lib/announce';
+import { changeMail, changedItemLabel, eventChanges } from '@/lib/eventChange';
+import { listRegistrations } from '@/lib/registrations';
 import { isPermissionDenied } from '@/lib/errors';
 import { copyForm, emptyEventForm, eventToForm, formToInput, withStartAt, type EventFormValues } from '@/lib/eventForm';
 import {
@@ -100,6 +102,13 @@ function EventForm({
   // 保存したら、メンバー全員にお知らせのメールを作る（公開するときだけ選べる。うっかり送らないよう、最初は外しておく）
   const [announce, setAnnounce] = useState(false);
   const registrationCount = event?.registrationCount ?? 0;
+  // 申込があるイベントの日時・会場などを変えたり、中止にしたりしたときに、申込者に知らせる。
+  // 知らせる中身があるときだけ選べ、最初から選んである（申込者が知らないままになるのを防ぐため）
+  const [notifyRegistrants, setNotifyRegistrants] = useState(true);
+  const preview = formToInput(values, registrationCount);
+  const changes = event && preview.ok ? eventChanges(event, onlineAccess, preview.input) : [];
+  const cancelling = !!event && values.cancelled && !event.cancelled;
+  const canNotify = !!event && registrationCount > 0 && event.published && (cancelling || (changes.length > 0 && !values.cancelled));
 
   const set =
     <K extends keyof EventFormValues>(key: K) =>
@@ -111,7 +120,18 @@ function EventForm({
       let id = event?.id;
       if (id) await updateEvent(db, id, input);
       else id = await createEvent(db, input);
-      if (announce && input.published) {
+      if (event && canNotify && notifyRegistrants) {
+        try {
+          const registrants = await listRegistrations(db, id);
+          const mail = changeMail(input, changes, eventPageUrl(location.origin, import.meta.env.BASE_URL, id), cancelling);
+          if (registrants.length > 0) {
+            await createMail(db, me, { ...mail, recipients: registrants.map(recipientOf).slice(0, LIMITS.mailRecipients) });
+          }
+        } catch {
+          return { announceFailed: true };
+        }
+      }
+      if (announce && input.published && !input.cancelled) {
         try {
           const members = await listMembers(db);
           const mail = announcementMail(input, eventPageUrl(location.origin, import.meta.env.BASE_URL, id));
@@ -225,11 +245,19 @@ function EventForm({
           <input type="checkbox" checked={values.published} onChange={(e) => set('published')(e.target.checked)} />
           <span>公開する（チェックを外すと下書きになり、管理者だけが見られます）</span>
         </label>
+        {event && (
+          <label className="checkbox">
+            <input type="checkbox" checked={values.cancelled} onChange={(e) => set('cancelled')(e.target.checked)} />
+            <span>
+              中止にする（メンバーにはイベントが「中止」と表示され、申し込めなくなります。申込の記録は残ります。外すと元に戻ります）
+            </span>
+          </label>
+        )}
         <label className="checkbox">
           <input
             type="checkbox"
-            checked={announce && values.published}
-            disabled={!values.published}
+            checked={announce && values.published && !values.cancelled}
+            disabled={!values.published || values.cancelled}
             onChange={(e) => setAnnounce(e.target.checked)}
           />
           <span>
@@ -237,6 +265,19 @@ function EventForm({
             を、次の毎時の送信で送ります。接続先は載せません。送る前なら「メール」の画面から取りやめられます）
           </span>
         </label>
+        {canNotify && (
+          <div className="notice-warning" role="status">
+            <label className="checkbox">
+              <input type="checkbox" checked={notifyRegistrants} onChange={(e) => setNotifyRegistrants(e.target.checked)} />
+              <span>
+                {cancelling
+                  ? `保存したら、申込者 ${registrationCount} 人に、中止をメールで知らせる`
+                  : `保存したら、申込者 ${registrationCount} 人に、変更（${changes.map(changedItemLabel).join('、')}）をメールで知らせる`}
+                （次の毎時の送信で送ります。送る前なら「メール」の画面から取りやめられます）
+              </span>
+            </label>
+          </div>
+        )}
 
         {errors.length > 0 && (
           <ul className="error" role="alert">
@@ -349,7 +390,7 @@ function DeleteSection({ event }: { event: EventDoc }) {
       <section className="card">
         <h2 className="card-title">イベントの削除</h2>
         <p>
-          申込があるイベントは削除できません。参加者に見せたくないときは、「公開する」のチェックを外して下書きにしてください。
+          申込があるイベントは削除できません。取りやめるときは、「中止にする」にチェックを入れて保存してください（申込者にメールで知らせられます）。
         </p>
       </section>
     );

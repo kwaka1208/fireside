@@ -17,6 +17,7 @@ import { EMULATOR_PROJECT_ID } from '../../web/src/consts';
 const app = initializeApp({ projectId: EMULATOR_PROJECT_ID }, 'notify-test');
 const db = getFirestore(app);
 const siteUrl = 'https://example.github.io/fireside';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function clear() {
   await fetch(
@@ -328,6 +329,45 @@ describe('受付メールとリマインド', () => {
     await run({ send, now: before });
     // 開始前の回では、下書きでない started にだけ受付メールを送る
     expect(sent.map((s) => s.to.email)).toEqual(['a@example.org']);
+  });
+
+  it('中止にしたイベントには、受付メールもリマインドも送らない', async () => {
+    await addEvent('cancelled', { cancelled: true });
+    await addRegistration('cancelled', 'a');
+    const { sent, send } = sender();
+    await run({ send, now: remindTime, reminderHour: 18 });
+    expect(sent).toEqual([]);
+  });
+
+  it('リマインドを送ったあとに開催日を後ろにずらしたら、新しい日の前日に送り直す', async () => {
+    await addEvent('ev1');
+    await addRegistration('ev1', 'a', { confirmedAt: nextTime() });
+    const first = sender();
+    await run({ send: first.send, now: remindTime, reminderHour: 18 });
+    expect(first.sent).toHaveLength(1);
+    expect((await data('events/ev1/registrations/a'))?.remindedFor.toMillis()).toBe(startAt.getTime());
+
+    // 1 週間後にずらす
+    const later = new Date(startAt.getTime() + 7 * DAY_MS);
+    await db.doc('events/ev1').update({
+      startAt: Timestamp.fromDate(later),
+      endAt: Timestamp.fromMillis(later.getTime() + 2 * 60 * 60 * 1000),
+      deadlineAt: Timestamp.fromDate(later),
+    });
+    const same = sender();
+    await run({ send: same.send, now: remindTime, reminderHour: 18 });
+    expect(same.sent).toEqual([]);
+    const again = sender();
+    await run({ send: again.send, now: new Date(remindTime.getTime() + 7 * DAY_MS), reminderHour: 18 });
+    expect(again.sent.map((s) => s.mail.subject)).toEqual(['【テストの会】明日開催：ev1 のイベント']);
+  });
+
+  it('開催日時を書いていない古いリマインドの記録は、送ったものとみなす', async () => {
+    await addEvent('ev1');
+    await addRegistration('ev1', 'a', { confirmedAt: nextTime(), remindedAt: nextTime() });
+    const { sent, send } = sender();
+    await run({ send, now: remindTime, reminderHour: 18 });
+    expect(sent).toEqual([]);
   });
 
   it('送れなかった人は記録せず、次の回に送り直す', async () => {

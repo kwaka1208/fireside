@@ -16,6 +16,7 @@ const event: EventDoc = {
   online: false,
   capacity: 2,
   published: true,
+  cancelled: false,
   registrationCount: 0,
   createdAt: null,
   updatedAt: null,
@@ -44,5 +45,14 @@ describe('申込の状態', () => {
 
   it('下書きは申し込めない', () => {
     expect(registrationStatus({ ...event, published: false }, false, at('2026-12-01T00:00'))).toBe('draft');
+  });
+});
+
+describe('中止', () => {
+  it('中止にしたイベントは、申し込んでいてもいなくても「中止」', () => {
+    const cancelled = { ...event, cancelled: true };
+    expect(registrationStatus(cancelled, false, at('2026-12-01T00:00'))).toBe('cancelled');
+    expect(registrationStatus(cancelled, true, at('2026-12-01T00:00'))).toBe('cancelled');
+    expect(registrationStatus(cancelled, false, at('2026-12-06T00:00'))).toBe('cancelled');
   });
 });

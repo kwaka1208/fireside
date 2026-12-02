@@ -28,6 +28,16 @@ export function isReminderDue(startAt: Date, hour: number, now: Date): boolean {
   return now >= reminderAt(startAt, hour) && now < jstStartOfDay(startAt);
 }
 
+/**
+ * 今の開催日時に向けたリマインドを、もう送ったか。送ったときの開催日時（remindedFor）が今の開催日時と違えば、
+ * 日時が変わる前の回に送ったものなので、送っていないとみなす（開催日を後ろにずらしたときに、新しい日の前日に送り直すため）。
+ * remindedFor のない古い記録は、送ったものとみなす
+ */
+export function wasReminded(remindedAt: Date | null, remindedFor: Date | null, startAt: Date): boolean {
+  if (remindedAt === null) return false;
+  return remindedFor === null || remindedFor.getTime() === startAt.getTime();
+}
+
 const dateFormat = new Intl.DateTimeFormat('ja-JP', {
   timeZone: 'Asia/Tokyo',
   year: 'numeric',

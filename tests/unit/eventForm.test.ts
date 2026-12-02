@@ -133,6 +133,7 @@ describe('保存されたイベントを編集フォームの値にする', () =
     online: false,
     capacity: null,
     published: false,
+    cancelled: false,
     registrationCount: 0,
     createdAt: null,
     updatedAt: null,
