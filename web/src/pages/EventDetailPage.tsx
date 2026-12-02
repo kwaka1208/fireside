@@ -16,6 +16,9 @@ import { eventKeys } from '@/lib/eventKeys';
 import { getEvent, getOnlineAccess, type EventDoc } from '@/lib/events';
 import { db } from '@/lib/firebase';
 import { formatDateTime, formatEventDate } from '@/lib/format';
+import { googleCalendarUrl, icsFileName, icsText, mapUrl } from '@/lib/calendar';
+import { eventPageUrl } from '@/lib/announce';
+import { downloadText } from '@/lib/download';
 import { listDirectory } from '@/lib/directory';
 import { directoryKeys } from '@/lib/directoryKeys';
 import { isAdminRole, type Member } from '@/lib/membership';
@@ -97,7 +100,12 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
             <dt>会場</dt>
             <dd>
               {event.venue}
-              {event.address && <span className="address">{event.address}</span>}
+              {event.address && (
+                <span className="address">
+                  {event.address}
+                  <MapLink address={event.address} />
+                </span>
+              )}
             </dd>
             {event.online && (
               <>
@@ -116,6 +124,7 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
           </dl>
           {/* 説明は、日時や会場の下、同じ枠の最後に置く */}
           {event.body && <Markdown text={event.body} className="event-body" />}
+          {status !== 'ended' && status !== 'draft' && <AddToCalendar event={event} />}
         </section>
 
         <RegistrationPanel event={event} status={status} me={me} comment={registration?.comment} />
@@ -129,6 +138,50 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
         )}
       </article>
     </main>
+  );
+}
+
+/** 住所の後ろに置く、地図を開くリンク（別のタブで開く） */
+function MapLink({ address }: { address: string }) {
+  const url = mapUrl(address);
+  if (!url) return null;
+  return (
+    <>
+      {' '}
+      <a href={url} target="_blank" rel="noopener noreferrer" className="map-link">
+        地図を開く
+      </a>
+    </>
+  );
+}
+
+/**
+ * カレンダーに追加する。Google カレンダーは予定の作成の画面を開き、それ以外（iPhone のカレンダー、Outlook など）には
+ * .ics ファイルを渡す。オンラインの接続先は載せず、イベントのページの URL を載せる
+ */
+function AddToCalendar({ event }: { event: EventDoc }) {
+  const url = eventPageUrl(location.origin, import.meta.env.BASE_URL, event.id);
+  const data = {
+    id: event.id,
+    title: event.title,
+    startAt: event.startAt.toDate(),
+    endAt: event.endAt.toDate(),
+    venue: event.venue,
+    address: event.address,
+  };
+  function downloadIcs() {
+    downloadText(icsText(data, url, location.hostname, new Date()), icsFileName(data), 'text/calendar;charset=utf-8');
+  }
+  return (
+    <div className="calendar-add" role="group" aria-label="カレンダーに追加">
+      <span className="calendar-add-label">カレンダーに追加</span>
+      <a className="button-secondary button-small" href={googleCalendarUrl(data, url)} target="_blank" rel="noopener noreferrer">
+        Google カレンダー
+      </a>
+      <button type="button" className="button-secondary button-small" onClick={downloadIcs}>
+        ほかのカレンダー（.ics）
+      </button>
+    </div>
   );
 }
 

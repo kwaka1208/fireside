@@ -1,4 +1,5 @@
 // 通知メールの文面。Firestore には触らず、渡された値から件名と本文を組み立てる。
+import { mapUrl } from '../../web/src/lib/calendar';
 import { formatDateTime, formatEventDate } from './time';
 export interface Mail {
   subject: string;
@@ -163,14 +164,14 @@ function eventLines(siteUrl: string, event: EventSummary): string[] {
     `■ ${event.title}`,
     `日時：${formatEventDate(event.startAt, event.endAt)}`,
     `会場：${event.venue}`,
-    ...(event.address ? [`住所：${event.address}`] : []),
+    ...(event.address ? [`住所：${event.address}`, `地図：${mapUrl(event.address)}`] : []),
     ...(event.online
       ? event.onlineAccess
         ? ['接続先：', event.onlineAccess.trim()]
         : ['接続先：決まりしだい、イベントのページに表示します。']
       : []),
     '',
-    'イベントの詳細は、次のページをご覧ください。',
+    'イベントの詳細は、次のページをご覧ください。カレンダーへの追加も、このページからできます。',
     pageUrl(siteUrl, `/events/${event.id}`),
   ];
 }

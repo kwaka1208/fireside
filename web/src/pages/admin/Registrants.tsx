@@ -61,9 +61,14 @@ export function Registrants({ eventId }: { eventId: string }) {
         </>
       )}
       {regs.data.length > 0 && (
-        <Link to={`/admin/mails/new?event=${eventId}`} className="button-secondary">
-          申込者にメールを送る
-        </Link>
+        <div className="actions">
+          <Link to={`/admin/mails/new?event=${eventId}`} className="button-secondary">
+            申込者にメールを送る
+          </Link>
+          <Link to={`/admin/events/${eventId}/roster`} className="button-secondary">
+            名簿を印刷する・CSV で保存する
+          </Link>
+        </div>
       )}
     </section>
   );

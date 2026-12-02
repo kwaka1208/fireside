@@ -42,6 +42,7 @@ const MyPage = page(() => import('@/pages/MyPage'), 'MyPage');
 const SetupPage = page(() => import('@/pages/SetupPage'), 'SetupPage');
 const EventEditPage = page(() => import('@/pages/admin/EventEditPage'), 'EventEditPage');
 const EventNewPage = page(() => import('@/pages/admin/EventEditPage'), 'EventNewPage');
+const RosterPage = page(() => import('@/pages/admin/RosterPage'), 'RosterPage');
 
 const queryClient = new QueryClient({
   // 権限のエラーは再試行しても変わらないので、再試行は 1 回だけにする
@@ -86,6 +87,7 @@ const router = createBrowserRouter(
             { path: '/admin/events', element: <AdminEventsPage /> },
             { path: '/admin/events/new', element: <EventNewPage /> },
             { path: '/admin/events/:id', element: <EventEditPage /> },
+            { path: '/admin/events/:id/roster', element: <RosterPage /> },
             { path: '/admin/attendance', element: <AttendancePage /> },
             { path: '/admin/members', element: <MembersPage /> },
             { path: '/admin/members/:uid', element: <MemberDetailPage /> },

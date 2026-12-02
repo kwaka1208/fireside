@@ -2,13 +2,13 @@
 // 公開して保存するときに選べば、メンバー全員へのお知らせのメールも作る（lib/announce.ts）
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAdminMember } from '@/components/RequireAdmin';
 import { Loading, LoadError } from '@/components/Status';
 import { TextField } from '@/components/TextField';
 import { announcementMail, announcementRecipients, eventPageUrl } from '@/lib/announce';
 import { isPermissionDenied } from '@/lib/errors';
-import { emptyEventForm, eventToForm, formToInput, withStartAt, type EventFormValues } from '@/lib/eventForm';
+import { copyForm, emptyEventForm, eventToForm, formToInput, withStartAt, type EventFormValues } from '@/lib/eventForm';
 import {
   ONLINE_VENUE,
   createEvent,
@@ -28,7 +28,21 @@ import { mailsKey } from './adminKeys';
 import { Registrants } from './Registrants';
 
 export function EventNewPage() {
-  return <EventForm event={null} />;
+  // ?from=<イベントの ID> なら、そのイベントを複製する
+  const [params] = useSearchParams();
+  const from = params.get('from');
+  const source = useQuery({ queryKey: [...adminEventsKey, from], queryFn: () => getEvent(db, from!), enabled: !!from });
+  const access = useQuery({
+    queryKey: [...adminEventsKey, from, 'online'],
+    queryFn: () => getOnlineAccess(db, from!),
+    enabled: !!source.data?.online,
+  });
+  if (!from) return <EventForm event={null} />;
+  if (source.isPending || (source.data?.online && access.isPending)) return <Loading />;
+  if (source.isError || access.isError) return <LoadError />;
+  if (!source.data) return <EventForm event={null} />;
+  const initial = copyForm(eventToForm(source.data, access.data ?? ''), new Date());
+  return <EventForm key={from} event={null} initial={initial} copiedFrom={source.data.title} />;
 }
 
 export function EventEditPage() {
@@ -62,11 +76,25 @@ export function EventEditPage() {
   );
 }
 
-function EventForm({ event, onlineAccess = '' }: { event: EventDoc | null; onlineAccess?: string }) {
+function EventForm({
+  event,
+  onlineAccess = '',
+  initial,
+  copiedFrom,
+}: {
+  event: EventDoc | null;
+  onlineAccess?: string;
+  /** 複製するときの最初の値 */
+  initial?: EventFormValues;
+  /** 複製したときの元のイベントのタイトル */
+  copiedFrom?: string;
+}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const me = useAdminMember();
-  const [values, setValues] = useState<EventFormValues>(event ? eventToForm(event, onlineAccess) : emptyEventForm);
+  const [values, setValues] = useState<EventFormValues>(
+    event ? eventToForm(event, onlineAccess) : (initial ?? emptyEventForm),
+  );
   const [errors, setErrors] = useState<string[]>([]);
   const formId = useId();
   // 保存したら、メンバー全員にお知らせのメールを作る（公開するときだけ選べる。うっかり送らないよう、最初は外しておく）
@@ -126,6 +154,11 @@ function EventForm({ event, onlineAccess = '' }: { event: EventDoc | null; onlin
         <Link to="/admin/events">← イベント管理</Link>
       </p>
       <h1>{event ? 'イベントを編集' : '新しいイベント'}</h1>
+      {copiedFrom && (
+        <p className="notice" role="status">
+          「{copiedFrom}」を複製しました。日時は、同じ曜日・時刻のまま、これから先のいちばん近い週にしてあります。下書きになっているので、内容を確かめてから公開してください。
+        </p>
+      )}
       {event && <Registrants eventId={event.id} />}
       <form className="card" onSubmit={handleSubmit} noValidate aria-labelledby={`${formId}-title`}>
         <h2 className="card-title" id={`${formId}-title`}>
@@ -227,6 +260,16 @@ function EventForm({ event, onlineAccess = '' }: { event: EventDoc | null; onlin
           </Link>
         </div>
       </form>
+
+      {event && (
+        <section className="card">
+          <h2 className="card-title">イベントの複製</h2>
+          <p>このイベントの内容で、新しいイベント（下書き）を作ります。定例会の次の回を作るときに使います。申込者は写しません。</p>
+          <Link to={`/admin/events/new?from=${event.id}`} className="button-secondary">
+            このイベントを複製する
+          </Link>
+        </section>
+      )}
 
       {event && <DeleteSection event={event} />}
     </main>
