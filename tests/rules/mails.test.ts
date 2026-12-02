@@ -146,6 +146,7 @@ describe('イベントのお知らせ', () => {
       onlineAccess: '',
       capacity: 10000,
       published: true,
+      cancelled: false,
     };
     const mail = announcementMail(event, eventPageUrl('https://example.github.io', '/asugaku/', 'abc'));
     await assertSucceeds(

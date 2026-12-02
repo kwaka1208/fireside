@@ -1672,3 +1672,16 @@ img.avatar {
     break-inside: avoid;
   }
 }
+
+/* ---------------------------------------------------------------- 中止 */
+
+.badge-cancelled {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.notice-cancelled {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 700;
+}

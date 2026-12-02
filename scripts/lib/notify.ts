@@ -1,7 +1,7 @@
 // 参加申し込みの通知（管理者宛て）、承認の通知（本人宛て）、イベントの受付メールとリマインド（本人宛て）、
 // イベントへの申込と掲示板の書き込みの通知（管理者宛て）、管理者が書いたメール（mails）、
 // メンバーからの問い合わせ（inquiries。管理者宛て）。毎時の Actions から実行する。
-// 送ったかどうかは applications の notifiedAt、members の welcomedAt、registrations の confirmedAt・remindedAt、
+// 送ったかどうかは applications の notifiedAt、members の welcomedAt、registrations の confirmedAt・remindedAt（と remindedFor）、
 // mails の deliveredUids、inquiries の notifiedAt、group/notify の日時（申込と掲示板の通知をどこまで送ったか）で判定する。
 // 送信に成功してから記録するので、失敗した分は次の回に送り直す。
 import { FieldValue, Timestamp, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
@@ -20,7 +20,7 @@ import {
   type PostSummary,
   type RegistrationSummary,
 } from './messages';
-import { isReminderDue } from './time';
+import { isReminderDue, wasReminded } from './time';
 
 export interface Recipient {
   name: string;
@@ -238,10 +238,13 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
     since !== undefined && t != null && t.toMillis() > since.toMillis() && t.toMillis() <= cutoff.toMillis();
   const newRegistrations: (RegistrationSummary & { uid: string })[] = [];
 
-  // 受付メールとリマインド：開始前の公開中のイベントの申込者に送る。キャンセルした人は申込が消えているので送らない
+  // 受付メールとリマインド：開始前の公開中のイベントの申込者に送る。キャンセルした人は申込が消えているので送らない。
+  // 中止にしたイベントには送らない（中止は、管理者が画面で選べば、申込者宛てのメールで知らせる）。中止のイベントには申し込めないので、
+  // 新しい申込の通知の対象にもならない
+  // リマインドは、開催日を後ろにずらしたら、新しい日の前日に送り直す（wasReminded）
   const reminderHour = opts.reminderHour ?? DEFAULT_REMINDER_HOUR;
   const events = (await db.collection('events').where('published', '==', true).get()).docs
-    .filter((e) => e.get('startAt').toMillis() > now.getTime())
+    .filter((e) => e.get('startAt').toMillis() > now.getTime() && e.get('cancelled') !== true)
     .sort((a, b) => a.get('startAt').toMillis() - b.get('startAt').toMillis());
   for (const doc of events) {
     const event: EventSummary = {
@@ -278,9 +281,14 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
         const mail = confirmationMail(groupName, siteUrl, event, reg.get('nickname'));
         if ((await deliver({ kind: 'confirmation', ...delivery }, to, mail)) && !dryRun) await record(reg.ref, 'confirmedAt');
       }
-      if (remind && reg.get('remindedAt') == null) {
+      const remindedAt: Timestamp | null = reg.get('remindedAt') ?? null;
+      const remindedFor: Timestamp | null = reg.get('remindedFor') ?? null;
+      if (remind && !wasReminded(remindedAt?.toDate() ?? null, remindedFor?.toDate() ?? null, event.startAt)) {
         const mail = reminderMail(groupName, siteUrl, event, reg.get('nickname'));
-        if ((await deliver({ kind: 'reminder', ...delivery }, to, mail)) && !dryRun) await record(reg.ref, 'remindedAt');
+        if ((await deliver({ kind: 'reminder', ...delivery }, to, mail)) && !dryRun) {
+          // どの開催日時に向けて送ったかも残す（日時を変えたら送り直すため）
+          await update(reg.ref, { remindedAt: FieldValue.serverTimestamp(), remindedFor: Timestamp.fromDate(event.startAt) });
+        }
       }
     }
   }

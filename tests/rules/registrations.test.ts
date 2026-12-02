@@ -219,6 +219,19 @@ describe('申込', () => {
     await assertFails(register(userDb('alice'), 'ev', memberOf('alice')));
   });
 
+  it('中止にしたイベントには申し込めない。中止にしていなければ申し込める', async () => {
+    await seedEvent('ev', { cancelled: true });
+    await assertFails(register(userDb('alice'), 'ev', memberOf('alice')));
+    await seedEvent('ev2', { cancelled: false });
+    await assertSucceeds(register(userDb('alice'), 'ev2', memberOf('alice')));
+  });
+
+  it('中止にしたイベントの申込も、本人が開始前ならキャンセルできる', async () => {
+    await seedEvent('ev', { cancelled: true, registrationCount: 1 });
+    await seedRegistration('ev', 'alice');
+    await assertSucceeds(cancelRegistration(userDb('alice'), 'ev', 'alice'));
+  });
+
   it('締切を過ぎると申し込めない（開始前でも）', async () => {
     await seedEvent('ev', {}, 2 * DAY, -1 * HOUR);
     await assertFails(register(userDb('alice'), 'ev', memberOf('alice')));

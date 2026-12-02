@@ -45,7 +45,7 @@ export function AdminEventsPage() {
       <h1>イベント管理</h1>
       {announceFailed && (
         <p className="error" role="alert">
-          イベントは保存しましたが、メンバーへのお知らせのメールを作れませんでした。「メール」の画面から、メンバー全員に送ってください。
+          イベントは保存しましたが、お知らせのメールを作れませんでした。「メール」の画面から、宛先を選んで送ってください。
         </p>
       )}
       <Link to="/admin/events/new" className="button-primary">
@@ -71,6 +71,7 @@ function AdminEventItem({ event, newCount }: { event: EventDoc; newCount: number
     <Link to={`/admin/events/${event.id}`} className="card card-link">
       <div className="badges">
         {event.published ? <span className="badge">公開中</span> : <span className="badge badge-draft">下書き</span>}
+        {event.cancelled && <span className="badge badge-cancelled">中止</span>}
         {newCount > 0 && (
           <span className="badge badge-new">
             新しい申込 {badgeText(newCount)} 人

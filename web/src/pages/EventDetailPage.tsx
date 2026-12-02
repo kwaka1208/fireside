@@ -93,6 +93,11 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
           <EventBadge status={status} />
         </div>
         <h1>{event.title}</h1>
+        {event.cancelled && (
+          <p className="notice notice-cancelled" role="status">
+            このイベントは中止になりました。
+          </p>
+        )}
         <section className="card" aria-label="イベントの情報">
           <dl className="summary">
             <dt>日時</dt>
@@ -124,10 +129,10 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
           </dl>
           {/* 説明は、日時や会場の下、同じ枠の最後に置く */}
           {event.body && <Markdown text={event.body} className="event-body" />}
-          {status !== 'ended' && status !== 'draft' && <AddToCalendar event={event} />}
+          {status !== 'ended' && status !== 'draft' && status !== 'cancelled' && <AddToCalendar event={event} />}
         </section>
 
-        <RegistrationPanel event={event} status={status} me={me} comment={registration?.comment} />
+        <RegistrationPanel event={event} status={status} me={me} comment={registration?.comment} registered={registered} />
 
         {event.published && <Attendees eventId={event.id} me={me} registration={registration} />}
 
@@ -205,9 +210,11 @@ interface RegistrationPanelProps {
   me: Member;
   /** 申し込んだときに書いたコメント */
   comment?: string;
+  /** 申し込んでいるか */
+  registered: boolean;
 }
 
-function RegistrationPanel({ event, status, me, comment }: RegistrationPanelProps) {
+function RegistrationPanel({ event, status, me, comment, registered }: RegistrationPanelProps) {
   const queryClient = useQueryClient();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [draft, setDraft] = useState('');
@@ -294,6 +301,12 @@ function RegistrationPanel({ event, status, me, comment }: RegistrationPanelProp
       {status === 'closed' && <p>申し込みは締め切りました。</p>}
       {status === 'ended' && <p>このイベントは終了しました。</p>}
       {status === 'draft' && <p>下書きのため、申し込めません。管理者だけが見られます。</p>}
+      {status === 'cancelled' && (
+        <>
+          <p>このイベントは中止になったため、申し込めません。</p>
+          {registered && <p className="help">申し込んでいた方の、キャンセルの手続きは要りません。</p>}
+        </>
+      )}
     </section>
   );
 }

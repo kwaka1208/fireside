@@ -159,11 +159,14 @@ export type RegistrationStatus =
   | 'full'
   | 'closed'
   | 'ended'
-  | 'draft';
+  | 'draft'
+  /** 中止になった（申し込んだ人にも、そうでない人にも） */
+  | 'cancelled';
 
 /** 画面に出す申込の状態。ルールと同じ条件で判断する（決めるのはルール） */
 export function registrationStatus(event: EventDoc, registered: boolean, now: Date): RegistrationStatus {
   const t = now.getTime();
+  if (event.cancelled) return 'cancelled';
   if (registered) return t < event.startAt.toMillis() ? 'registered' : 'registered-started';
   if (!event.published) return 'draft';
   if (t >= event.endAt.toMillis()) return 'ended';
