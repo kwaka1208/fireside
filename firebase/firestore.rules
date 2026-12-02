@@ -103,10 +103,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && getAfter(memberPath(request.auth.uid)).data.role == 'owner';
 
-      // 特権管理者だけが、名前・説明・表示する管理者名・ログイン前に出すメッセージを変えられる
+      // 特権管理者だけが、名前・説明・表示する管理者名・ログイン前に出すメッセージ・個人情報の扱いを変えられる
       allow update: if isOwner()
         && validGroup(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description', 'ownerName', 'guestMessage']);
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'description', 'ownerName', 'guestMessage', 'privacyPolicy']);
 
       // 管理者（特権管理者を含む）が、テーマカラーを変える・消す。コントラストは画面で確かめる
       // 管理者（特権管理者を含む）が、掲示板を使うかどうかを切り替える
@@ -125,12 +126,14 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // guestMessage（ログインする前の人にだけトップページに出すメッセージ）は、ないこともある
+      // guestMessage（ログインする前の人にだけトップページに出すメッセージ）と
+      // privacyPolicy（個人情報の扱い。/privacy に出す）は、ないこともある
       function validGroup(d) {
         return text(d.name, 1, 100)
           && text(d.description, 0, 2000)
           && text(d.ownerName, 1, 100)
-          && (!('guestMessage' in d) || text(d.guestMessage, 0, 2000));
+          && (!('guestMessage' in d) || text(d.guestMessage, 0, 2000))
+          && (!('privacyPolicy' in d) || text(d.privacyPolicy, 0, 10000));
       }
     }
 
@@ -414,10 +417,12 @@ service cloud.firestore {
       // 取り込み
       allow write: if importing();
 
-      // 送信前（status が pending で、まだ誰にも届けていない）だけ削除できる
+      // 送信前（status が pending で、まだ誰にも届けていない）なら、送るのをやめて削除できる。
+      // 送り終えたもの（sent、failed）は、記録として削除できる（宛先の名前とメールアドレスを残さないため）
       allow delete: if isAdmin()
-        && resource.data.status == 'pending'
-        && !('deliveredUids' in resource.data && resource.data.deliveredUids.size() > 0);
+        && ((resource.data.status == 'pending'
+            && !('deliveredUids' in resource.data && resource.data.deliveredUids.size() > 0))
+          || resource.data.status in ['sent', 'failed']);
     }
 
     // ------------------------------------------------------------------
@@ -671,6 +676,13 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comment'])
           && request.resource.data.get('comment', null) == get(registrationPath(eventId, uid)).data.get('comment', null);
 
+        // 管理者が、もうメンバーでない人の申込を匿名にするときに、同じ書き込みでニックネームとコメントをそろえる
+        allow update: if isAdmin()
+          && !exists(memberPath(uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'comment'])
+          && request.resource.data.nickname == '退会した人'
+          && !('comment' in request.resource.data);
+
         // 本人がキャンセルするときに、同じ書き込みで消す
         allow delete: if signedIn()
           && request.auth.uid == uid
@@ -715,6 +727,16 @@ service cloud.firestore {
           && request.time < get(eventPath(eventId)).data.startAt
           && request.resource.data.realName == getAfter(memberPath(uid)).data.realName
           && request.resource.data.nickname == getAfter(memberPath(uid)).data.nickname;
+
+        // 管理者が、もうメンバーでない人の申込を匿名にする（web/src/lib/erase.ts）。
+        // 名前は決まった文字（ERASED_NAME）、メールアドレスは空、コメントは消す。申込そのもの（申込数・出欠）は残す
+        allow update: if isAdmin()
+          && !exists(memberPath(uid))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['realName', 'nickname', 'email', 'comment'])
+          && request.resource.data.realName == '退会した人'
+          && request.resource.data.nickname == '退会した人'
+          && request.resource.data.email == ''
+          && !('comment' in request.resource.data);
 
         // 管理者が出欠を付ける（attended：出席は true、欠席は false。消すと未確認）。ほかの項目は変えられない
         allow update: if isAdmin()
