@@ -24,7 +24,7 @@ import {
 import { db } from '@/lib/firebase';
 import { LIMITS } from '@/lib/limits';
 import { createMail, recipientOf } from '@/lib/mails';
-import { listMembers } from '@/lib/membership';
+import { listMembers, wantsAnnouncements } from '@/lib/membership';
 import { adminEventsKey } from './adminEventsKey';
 import { mailsKey } from './adminKeys';
 import { Registrants } from './Registrants';
@@ -136,7 +136,7 @@ function EventForm({
         try {
           const members = await listMembers(db);
           const mail = announcementMail(input, eventPageUrl(location.origin, import.meta.env.BASE_URL, id));
-          await createMail(db, me, { ...mail, recipients: announcementRecipients(members.map(recipientOf)) });
+          await createMail(db, me, { ...mail, recipients: announcementRecipients(members.filter(wantsAnnouncements).map(recipientOf)) });
         } catch {
           return { announceFailed: true };
         }
