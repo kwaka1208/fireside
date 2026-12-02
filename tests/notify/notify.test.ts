@@ -926,3 +926,65 @@ describe('dryRun', () => {
     expect((await data('members/alice'))?.welcomedAt).toBeUndefined();
   });
 });
+
+describe('掲示板の週 1 回のまとめ', () => {
+  // 2026-12-07 は月曜日
+  const monday = new Date('2026-12-07T09:00:00+09:00');
+  const lastWeek = (days: number) => Timestamp.fromDate(new Date(new Date('2026-11-30T12:00:00+09:00').getTime() + days * DAY_MS));
+
+  async function addTopic(id: string, createdAt: Timestamp, replies: Timestamp[] = []) {
+    await db.doc(`topics/${id}`).set({
+      uid: 'admin',
+      nickname: 'admin さん',
+      title: `${id} の話題`,
+      body: '本文',
+      createdAt,
+      lastPostedAt: replies.at(-1) ?? createdAt,
+      lastReplyId: null,
+    });
+    for (const [i, at] of replies.entries()) {
+      await db.doc(`topics/${id}/replies/r${i}`).set({ uid: 'admin', nickname: 'admin さん', body: '返信', createdAt: at });
+    }
+  }
+
+  it('受け取る設定の人だけに、先週書き込みのあった話題を月曜日に 1 度だけ送る', async () => {
+    await addMember('alice', 'member', { welcomedAt: nextTime(), boardDigest: true });
+    await addMember('bob', 'member', { welcomedAt: nextTime() });
+    await addTopic('t1', lastWeek(1));
+    await addTopic('t2', Timestamp.fromDate(new Date('2026-11-01T00:00:00+09:00')), [lastWeek(2), lastWeek(3)]);
+    await addTopic('t3', Timestamp.fromDate(new Date('2026-11-01T00:00:00+09:00')));
+
+    const first = sender();
+    await run({ send: first.send, now: monday });
+    const digests = first.sent.filter((s) => s.mail.subject.includes('掲示板のまとめ'));
+    expect(digests.map((s) => s.to.email)).toEqual(['alice@example.org']);
+    expect(digests[0].mail.subject).toBe('【テストの会】掲示板のまとめ（2 件の話題）');
+    expect(digests[0].mail.text).toContain('■ t1 の話題（新しい話題）');
+    expect(digests[0].mail.text).toContain('■ t2 の話題（返信 2 件）');
+    expect(digests[0].mail.text).not.toContain('t3');
+    expect(await data('members/alice')).toMatchObject({ digestSentFor: '2026-12-07' });
+
+    const second = sender();
+    await run({ send: second.send, now: new Date(monday.getTime() + 60 * 60 * 1000) });
+    expect(second.sent.filter((s) => s.mail.subject.includes('掲示板のまとめ'))).toHaveLength(0);
+  });
+
+  it('月曜日の朝より前と、ほかの曜日には送らない。掲示板を使わないときも送らない', async () => {
+    await addMember('alice', 'member', { welcomedAt: nextTime(), boardDigest: true });
+    await addTopic('t1', lastWeek(1));
+    const { sent, send } = sender();
+    await run({ send, now: new Date('2026-12-07T07:00:00+09:00') });
+    await run({ send, now: new Date('2026-12-08T09:00:00+09:00') });
+    await db.doc('group/profile').update({ boardEnabled: false });
+    await run({ send, now: monday });
+    expect(sent.filter((s) => s.mail.subject.includes('掲示板のまとめ'))).toHaveLength(0);
+  });
+
+  it('書き込みのない週は送らない', async () => {
+    await addMember('alice', 'member', { welcomedAt: nextTime(), boardDigest: true });
+    const { sent, send } = sender();
+    await run({ send, now: monday });
+    expect(sent.filter((s) => s.mail.subject.includes('掲示板のまとめ'))).toHaveLength(0);
+    expect(await data('members/alice')).toMatchObject({ digestSentFor: '2026-12-07' });
+  });
+});

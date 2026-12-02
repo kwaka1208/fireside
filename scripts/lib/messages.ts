@@ -90,6 +90,38 @@ export function waitlistMail(groupName: string, siteUrl: string, items: Waitlist
   };
 }
 
+/** 掲示板のまとめに載せる、話題 1 つ */
+export interface DigestTopic {
+  topicId: string;
+  title: string;
+  /** その週に立てた話題か */
+  isNew: boolean;
+  /** その週の返信の数 */
+  replies: number;
+}
+
+/** 本人宛て：掲示板の週 1 回のまとめ（受け取る設定にした人だけ） */
+export function boardDigestMail(groupName: string, siteUrl: string, nickname: string, topics: DigestTopic[]): Mail {
+  const lines: string[] = [];
+  for (const t of topics) {
+    const what = [t.isNew ? '新しい話題' : '', t.replies > 0 ? `返信 ${t.replies} 件` : ''].filter(Boolean).join('・');
+    lines.push(`■ ${t.title}（${what}）`, pageUrl(siteUrl, `/board/${t.topicId}`), '');
+  }
+  return {
+    subject: `【${groupName}】掲示板のまとめ（${topics.length} 件の話題）`,
+    text: [
+      `${nickname} さん`,
+      '',
+      `${groupName} の掲示板で、先週書き込みのあった話題です。`,
+      '',
+      ...lines,
+      'このメールを止めるときは、マイページの「メールの受け取り」で変えられます。',
+      pageUrl(siteUrl, '/me'),
+      '',
+    ].join('\n'),
+  };
+}
+
 /** 掲示板の通知に載せる内容 */
 export interface PostSummary {
   topicId: string;
