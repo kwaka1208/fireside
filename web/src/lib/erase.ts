@@ -1,6 +1,6 @@
 // 退会した人・削除した人の記録を消す（管理者）。本人から削除を求められたときや、保存する期間を過ぎたときに使う。
 // イベントへの申込は、申込数や出欠の集計がずれないよう、ドキュメントは残して名前・メールアドレス・コメントだけを消す（匿名にする）。
-// 問い合わせは消す。掲示板の書き込みは、選んだときだけ消す（話題を消すと、ついている返信も消える）。
+// 問い合わせとキャンセル待ちは消す。掲示板の書き込みは、選んだときだけ消す（話題を消すと、ついている返信も消える）。
 // 今のメンバーの記録は消せない（ルールで拒否する）。先にメンバーから削除してもらう
 import {
   collection,
@@ -16,6 +16,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { deleteTopic } from './board';
+import { removeFromWaitlist } from './waitlist';
 
 /** 匿名にした申込の名前。ルール（firebase/firestore.rules）と合わせる */
 export const ERASED_NAME = '退会した人';
@@ -97,6 +98,12 @@ export async function erasePerson(db: Firestore, uid: string, withPosts: boolean
     const attendee = doc(db, 'events', eventId, 'attendees', uid);
     if ((await getDoc(attendee)).exists()) batch.update(attendee, { nickname: ERASED_NAME, comment: deleteField() });
     await batch.commit();
+  }
+
+  // キャンセル待ちは、名前とメールアドレスが残るので外す（イベントごとに見る）
+  const events = await getDocs(collection(db, 'events'));
+  for (const e of events.docs) {
+    if ((await getDoc(doc(db, 'events', e.id, 'waitlist', uid))).exists()) await removeFromWaitlist(db, e.id, uid);
   }
 
   const inquiries = await getDocs(query(collection(db, 'inquiries'), where('uid', '==', uid)));

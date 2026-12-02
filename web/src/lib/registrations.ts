@@ -30,6 +30,8 @@ export interface Registration {
   comment?: string;
   /** 出欠（管理者が付ける）。出席は true、欠席は false。まだ付けていなければない */
   attended?: boolean;
+  /** キャンセル待ちから繰り上げた申込は true */
+  fromWaitlist?: boolean;
 }
 
 /** 自分の申込（マイページ用）。どのイベントへの申込かを eventId で持つ */
@@ -171,6 +173,7 @@ export function registrationStatus(event: EventDoc, registered: boolean, now: Da
   if (!event.published) return 'draft';
   if (t >= event.endAt.toMillis()) return 'ended';
   if (t >= event.deadlineAt.toMillis()) return 'closed';
-  if (event.capacity !== null && event.registrationCount >= event.capacity) return 'full';
+  // キャンセル待ちの人がいるあいだは、空きが出ても満員のまま（管理者が待っている人から繰り上げる）
+  if (event.capacity !== null && (event.registrationCount >= event.capacity || (event.waitlistCount ?? 0) > 0)) return 'full';
   return 'open';
 }

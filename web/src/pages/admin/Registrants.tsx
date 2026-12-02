@@ -46,6 +46,7 @@ export function Registrants({ eventId }: { eventId: string }) {
                     <div>
                       {r.realName}
                       <span className="card-subtitle">（{r.nickname}）</span>
+                      {r.fromWaitlist && <span className="badge">繰り上げ</span>}
                     </div>
                     <div className="help">
                       {r.email}

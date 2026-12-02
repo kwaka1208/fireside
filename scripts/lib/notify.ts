@@ -13,12 +13,14 @@ import {
   inquiryMail,
   registrationsMail,
   reminderMail,
+  waitlistMail,
   welcomeMail,
   type ApplicantSummary,
   type EventSummary,
   type Mail,
   type PostSummary,
   type RegistrationSummary,
+  type WaitlistSummary,
 } from './messages';
 import { isReminderDue, wasReminded } from './time';
 
@@ -62,6 +64,7 @@ export type DeliveryKind =
   | 'reminder'
   | 'registrations'
   | 'board'
+  | 'waitlist'
   | 'mail'
   | 'inquiry';
 
@@ -237,6 +240,8 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
   const isNew = (t: Timestamp | null | undefined, since: Timestamp | undefined) =>
     since !== undefined && t != null && t.toMillis() > since.toMillis() && t.toMillis() <= cutoff.toMillis();
   const newRegistrations: (RegistrationSummary & { uid: string })[] = [];
+  // キャンセル待ちの人がいるのに空きが出たイベント。知らせたら waitlistNoticed を付け、満員に戻るかキャンセル待ちがいなくなったら外す
+  const openedWaitlists: { summary: WaitlistSummary & { uid: string }; ref: DocumentReference }[] = [];
 
   // 受付メールとリマインド：開始前の公開中のイベントの申込者に送る。キャンセルした人は申込が消えているので送らない。
   // 中止にしたイベントには送らない（中止は、管理者が画面で選べば、申込者宛てのメールで知らせる）。中止のイベントには申し込めないので、
@@ -262,10 +267,24 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
       event.onlineAccess = online.get('access') ?? '';
     }
     result.events.set(doc.id, event);
+    const capacity: number | null = doc.get('capacity') ?? null;
+    const waiting: number = doc.get('waitlistCount') ?? 0;
+    const seats = capacity === null ? 0 : capacity - (doc.get('registrationCount') as number);
+    if (waiting > 0 && seats > 0) {
+      if (doc.get('waitlistNoticed') !== true) {
+        openedWaitlists.push({
+          summary: { uid: '', eventId: doc.id, eventTitle: event.title, seats, waiting },
+          ref: doc.ref,
+        });
+      }
+    } else if (doc.get('waitlistNoticed') === true && !dryRun) {
+      await update(doc.ref, { waitlistNoticed: FieldValue.delete() });
+    }
     const remind = isReminderDue(event.startAt, reminderHour, now);
     const regs = await doc.ref.collection('registrations').orderBy('createdAt').get();
     for (const reg of regs.docs) {
-      if (isNew(reg.get('createdAt'), registrationsSince)) {
+      // キャンセル待ちから繰り上げた申込は、繰り上げた管理者が知っているので、通知に載せない
+      if (isNew(reg.get('createdAt'), registrationsSince) && reg.get('fromWaitlist') !== true) {
         newRegistrations.push({
           uid: reg.id,
           eventId: doc.id,
@@ -278,7 +297,7 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
       const to = { name: reg.get('realName'), email: reg.get('email') };
       const delivery = { uid: reg.id, eventId: doc.id };
       if (reg.get('confirmedAt') == null) {
-        const mail = confirmationMail(groupName, siteUrl, event, reg.get('nickname'));
+        const mail = confirmationMail(groupName, siteUrl, event, reg.get('nickname'), reg.get('fromWaitlist') === true);
         if ((await deliver({ kind: 'confirmation', ...delivery }, to, mail)) && !dryRun) await record(reg.ref, 'confirmedAt');
       }
       const remindedAt: Timestamp | null = reg.get('remindedAt') ?? null;
@@ -306,6 +325,18 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
   }
   if (!dryRun && (registrationsSince === undefined || result.notifiedRegistrations > 0 || newRegistrations.length === 0)) {
     await stateRef.set({ registrationsCheckedAt: cutoff }, { merge: true });
+  }
+
+  // 空きが出たキャンセル待ちの通知：管理者全員に 1 通（届いたら、そのイベントは満員に戻るまで知らせない）
+  if (
+    (await notifyAdmins(
+      'waitlist',
+      openedWaitlists.map((o) => o.summary),
+      (items) => waitlistMail(groupName, siteUrl, items),
+    )) &&
+    !dryRun
+  ) {
+    for (const o of openedWaitlists) await update(o.ref, { waitlistNoticed: true });
   }
 
   // 掲示板の通知：前の回より後の、新しい話題と返信をまとめて、管理者 1 人につき 1 通送る（自分の書き込みは載せない）

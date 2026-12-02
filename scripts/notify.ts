@@ -24,6 +24,7 @@ const KIND_LABEL: Record<DeliveryKind, string> = {
   reminder: 'リマインド',
   registrations: '申込の通知',
   board: '掲示板の通知',
+  waitlist: 'キャンセル待ちの空きの通知',
   mail: '管理者のメール',
   inquiry: '問い合わせの通知',
 };
