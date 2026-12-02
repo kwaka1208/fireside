@@ -113,8 +113,13 @@ describe('画面の読み書き', () => {
   it('まだなければ、今から数え始めるドキュメントを作る', async () => {
     const before = Date.now() - 60_000;
     const stop = await waitState(userDb('alice'), 'alice', () => true);
+    // 画面には書き込みが届く前の値が先に出るので、サーバーに書き終わるまで待つ
+    let data = await readNotices('alice');
+    for (let i = 0; !data && i < 50; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      data = await readNotices('alice');
+    }
     stop();
-    const data = await readNotices('alice');
     expect((data?.boardSeenAt as Timestamp).toMillis()).toBeGreaterThan(before);
     expect((data?.registrationsSeenAt as Timestamp).toMillis()).toBeGreaterThan(before);
   });
