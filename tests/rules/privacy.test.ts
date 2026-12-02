@@ -223,3 +223,12 @@ describe('もうメンバーでない人の記録を消す', () => {
     await assertSucceeds(getDocs(collection(userDb('admin'), 'events', 'ev1', 'registrations')));
   });
 });
+
+describe('Notify が最後に動いた日時（group/heartbeat）', () => {
+  it('管理者は読めるが、書けない。参加者は読めない', async () => {
+    await seed((db) => setDoc(doc(db, 'group', 'heartbeat'), { ranAt: Timestamp.now() }));
+    await assertSucceeds(getDoc(doc(userDb('admin'), 'group', 'heartbeat')));
+    await assertFails(getDoc(doc(userDb('alice'), 'group', 'heartbeat')));
+    await assertFails(setDoc(doc(userDb('owner'), 'group', 'heartbeat'), { ranAt: Timestamp.now() }));
+  });
+});

@@ -1,5 +1,6 @@
 // 送ったメールの履歴（管理者）。送信状況を表示し、送信前なら送るのをやめて削除できる。
 // 送り終えたものも、記録として削除できる（宛先の名前とメールアドレスを残さないため）
+import { NotifyHealth, SendNowHelp } from '@/components/NotifyHealth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -24,6 +25,7 @@ export function MailsPage() {
   return (
     <main className="main">
       <h1>メール</h1>
+      <NotifyHealth />
       <Link to="/admin/mails/new" className="button-primary">
         メールを書く
       </Link>
@@ -38,6 +40,7 @@ export function MailsPage() {
           ))}
         </ul>
       )}
+      <SendNowHelp />
     </main>
   );
 }

@@ -1685,3 +1685,14 @@ img.avatar {
   color: var(--danger);
   font-weight: 700;
 }
+
+/* 参加費の集金済みの印（押してある状態） */
+.button-secondary[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.notice-warning ul {
+  margin: 0;
+  padding-left: 1.2em;
+}

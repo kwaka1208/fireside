@@ -10,10 +10,10 @@ function jst(date: Date): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
-/** 名簿の CSV。申込の順に、番号・名前・ニックネーム・メールアドレス・申込日時・コメント・出欠 */
+/** 名簿の CSV。申込の順に、番号・名前・ニックネーム・メールアドレス・申込日時・コメント・出欠・集金 */
 export function rosterCsv(registrations: Registration[]): string {
   return toCsv([
-    ['番号', '名前（本名）', 'ニックネーム', 'メールアドレス', '申込日時（日本時間）', 'コメント', '出欠'],
+    ['番号', '名前（本名）', 'ニックネーム', 'メールアドレス', '申込日時（日本時間）', 'コメント', '出欠', '集金'],
     ...registrations.map((r, i) => [
       i + 1,
       r.realName,
@@ -22,6 +22,7 @@ export function rosterCsv(registrations: Registration[]): string {
       r.createdAt ? jst(r.createdAt.toDate()) : '',
       r.comment ?? '',
       attendanceLabel(r.attended ?? null),
+      r.paid ? '済み' : '',
     ]),
   ]);
 }

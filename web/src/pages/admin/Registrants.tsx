@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { LoadError } from '@/components/Status';
-import { setAttendance, type Attendance } from '@/lib/attendance';
+import { setAttendance, setPaid, type Attendance } from '@/lib/attendance';
 import { db } from '@/lib/firebase';
 import { formatDateTime } from '@/lib/format';
 import { useHealAttendees } from '@/components/useHealAttendees';
@@ -26,6 +26,7 @@ export function Registrants({ eventId }: { eventId: string }) {
 
   const attended = regs.data.filter((r) => r.attended === true).length;
   const absent = regs.data.filter((r) => r.attended === false).length;
+  const paid = regs.data.filter((r) => r.paid === true).length;
 
   return (
     <section className="card">
@@ -38,6 +39,7 @@ export function Registrants({ eventId }: { eventId: string }) {
             出欠：出席 {attended} 人・欠席 {absent} 人・未確認 {regs.data.length - attended - absent} 人。
             押した方をもう一度押すと、未確認に戻ります。集計は <Link to="/admin/attendance">出席状況</Link> で見られます。
           </p>
+          <p className="help">参加費：集金済み {paid} 人・まだ {regs.data.length - paid} 人（参加費を集めないイベントでは使わなくてかまいません）。</p>
           <ol className="registrants">
             {regs.data.map((r) => (
               <li key={r.uid}>
@@ -53,7 +55,10 @@ export function Registrants({ eventId }: { eventId: string }) {
                       {r.createdAt && ` ・ ${formatDateTime(r.createdAt.toDate())}`}
                     </div>
                   </div>
-                  <AttendanceToggle eventId={eventId} registration={r} queryKey={key} />
+                  <div className="actions">
+                    <AttendanceToggle eventId={eventId} registration={r} queryKey={key} />
+                    <PaidToggle eventId={eventId} registration={r} queryKey={key} />
+                  </div>
                 </div>
                 {r.comment && <p className="registrant-comment pre-wrap">{r.comment}</p>}
               </li>
@@ -115,6 +120,54 @@ function AttendanceToggle({
           欠席
         </button>
       </div>
+      {update.isError && (
+        <span className="error" role="alert">
+          保存できませんでした
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** 参加費の集金済みの印。押すたびに、付けたり外したりする */
+function PaidToggle({
+  eventId,
+  registration,
+  queryKey,
+}: {
+  eventId: string;
+  registration: Registration;
+  queryKey: unknown[];
+}) {
+  const queryClient = useQueryClient();
+  const paid = registration.paid === true;
+  const update = useMutation({
+    mutationFn: (next: boolean) => setPaid(db, eventId, registration.uid, next),
+    onMutate: (next) => {
+      queryClient.setQueryData<Registration[]>(queryKey, (list) =>
+        list?.map((r) => {
+          if (r.uid !== registration.uid) return r;
+          const { paid: _, ...rest } = r;
+          return next ? { ...rest, paid: true } : rest;
+        }),
+      );
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  return (
+    <div className="attendance">
+      <button
+        type="button"
+        className="button-secondary button-small"
+        aria-pressed={paid}
+        aria-label={`${registration.realName}さんの参加費の集金`}
+        disabled={update.isPending}
+        onClick={() => update.mutate(!paid)}
+      >
+        {paid ? '集金済み' : '集金'}
+      </button>
       {update.isError && (
         <span className="error" role="alert">
           保存できませんでした

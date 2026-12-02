@@ -908,6 +908,15 @@ describe('掲示板の書き込みの通知', () => {
   });
 });
 
+describe('最後に動いた日時', () => {
+  it('動くたびに group/heartbeat に日時を書く。dryRun では書かない', async () => {
+    await run({ dryRun: true });
+    expect(await data('group/heartbeat')).toBeUndefined();
+    await run();
+    expect((await data('group/heartbeat'))?.ranAt).toBeInstanceOf(Timestamp);
+  });
+});
+
 describe('dryRun', () => {
   it('送信も書き込みもせず、送る予定だけを返す', async () => {
     await addApplication('bob');

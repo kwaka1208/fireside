@@ -58,7 +58,7 @@ export function RosterPage() {
         </button>
       </div>
       <p className="help no-print">
-        名簿には、本名・ニックネーム・コメントと、受付で印を付ける欄が出ます（メールアドレスは CSV だけに入ります）。
+        名簿には、本名・ニックネーム・コメントと、受付と集金で印を付ける欄が出ます（メールアドレスは CSV だけに入ります）。
         個人情報が入っているので、使い終わったら処分してください。
       </p>
       {regs.data.length === 0 ? (
@@ -72,6 +72,7 @@ export function RosterPage() {
               <th scope="col">ニックネーム</th>
               <th scope="col">コメント</th>
               <th scope="col">受付</th>
+              <th scope="col">集金</th>
             </tr>
           </thead>
           <tbody>
@@ -83,6 +84,9 @@ export function RosterPage() {
                 <td className="pre-wrap">{r.comment ?? ''}</td>
                 <td className="roster-check" aria-label="受付の欄">
                   {r.attended === true ? '出席' : r.attended === false ? '欠席' : ''}
+                </td>
+                <td className="roster-check" aria-label="集金の欄">
+                  {r.paid ? '済み' : ''}
                 </td>
               </tr>
             ))}

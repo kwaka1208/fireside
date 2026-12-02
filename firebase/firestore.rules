@@ -145,6 +145,13 @@ service cloud.firestore {
     // group/import：データの取り込み中の印。特権管理者が取り込みの最初に作り、終わったら消す。
     // これがある間は、特権管理者がデータを丸ごと置き換えられ（importing()）、毎時の Actions はメールを送らない
     // ------------------------------------------------------------------
+    // group/heartbeat：Notify（毎時の Actions）が最後に動いた日時。管理者の画面が、定期実行が止まっていないかを見る。
+    // 書くのは Admin SDK だけ
+    match /group/heartbeat {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /group/import {
       allow read: if isOwner();
 
@@ -855,10 +862,12 @@ service cloud.firestore {
           && request.resource.data.email == ''
           && !('comment' in request.resource.data);
 
-        // 管理者が出欠を付ける（attended：出席は true、欠席は false。消すと未確認）。ほかの項目は変えられない
+        // 管理者が出欠（attended：出席は true、欠席は false。消すと未確認）と、参加費の集金（paid：集金済みは true。消すとまだ）を付ける。
+        // ほかの項目は変えられない
         allow update: if isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attended'])
-          && (!('attended' in request.resource.data) || request.resource.data.attended is bool);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attended', 'paid'])
+          && (!('attended' in request.resource.data) || request.resource.data.attended is bool)
+          && (!('paid' in request.resource.data) || request.resource.data.paid == true);
 
         // 取り込み
         allow write: if importing();
