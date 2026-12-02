@@ -32,6 +32,7 @@ import {
   registrationStatus,
   type Registration,
 } from '@/lib/registrations';
+import { getMyWaitlistEntry, joinWaitlist, leaveWaitlist } from '@/lib/waitlist';
 import { adminEventsKey } from '@/pages/admin/adminEventsKey';
 
 export function EventDetailPage() {
@@ -122,7 +123,9 @@ function EventDetail({ event, registration, me }: { event: EventDoc; registratio
             )}
             <dt>定員</dt>
             <dd>
-              {event.capacity === null ? '定員なし' : `${event.capacity} 人（残り ${remaining} 人）`}
+              {event.capacity === null
+                ? '定員なし'
+                : `${event.capacity} 人（残り ${remaining} 人${event.waitlistCount ? `、キャンセル待ち ${event.waitlistCount} 人` : ''}）`}
             </dd>
             <dt>申込の締切</dt>
             <dd>{deadline.getTime() === start.getTime() ? '開始日時まで' : formatDateTime(deadline)}</dd>
@@ -297,7 +300,7 @@ function RegistrationPanel({ event, status, me, comment, registered }: Registrat
           {comment && <MyComment comment={comment} />}
         </>
       )}
-      {status === 'full' && <p>定員に達したため、申し込みを締め切りました。</p>}
+      {status === 'full' && <WaitlistPanel event={event} me={me} onChanged={refetch} />}
       {status === 'closed' && <p>申し込みは締め切りました。</p>}
       {status === 'ended' && <p>このイベントは終了しました。</p>}
       {status === 'draft' && <p>下書きのため、申し込めません。管理者だけが見られます。</p>}
@@ -308,6 +311,81 @@ function RegistrationPanel({ event, status, me, comment, registered }: Registrat
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * 満員のときのキャンセル待ち。登録すると、空きが出たときに管理者が古い順に繰り上げる。
+ * 繰り上がると、申し込み済みになり、受付のメールが届く
+ */
+function WaitlistPanel({ event, me, onChanged }: { event: EventDoc; me: Member; onChanged: () => Promise<void> }) {
+  const queryClient = useQueryClient();
+  const key = ['waitlist', event.id, me.uid];
+  const entry = useQuery({ queryKey: key, queryFn: () => getMyWaitlistEntry(db, event.id, me.uid) });
+  const [confirming, setConfirming] = useState(false);
+  const settled = async () => {
+    setConfirming(false);
+    await queryClient.invalidateQueries({ queryKey: key });
+    await onChanged();
+  };
+  const join = useMutation({ mutationFn: () => joinWaitlist(db, event.id, me), onSettled: settled });
+  const leave = useMutation({ mutationFn: () => leaveWaitlist(db, event.id, me.uid), onSettled: settled });
+  const busy = join.isPending || leave.isPending;
+
+  if (entry.isPending) return <p className="help">読み込み中…</p>;
+  if (entry.isError) return <LoadError />;
+
+  const error = join.isError
+    ? isPermissionDenied(join.error)
+      ? 'キャンセル待ちに登録できませんでした。締切を過ぎたか、空きが出て申し込めるようになった可能性があります。再読み込みしてください。'
+      : 'キャンセル待ちに登録できませんでした。通信状況を確認して、もう一度お試しください。'
+    : leave.isError
+      ? 'キャンセル待ちを取り消せませんでした。通信状況を確認して、もう一度お試しください。'
+      : null;
+
+  return (
+    <div className="stack">
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {entry.data ? (
+        confirming ? (
+          <div className="confirm" role="group" aria-label="取り消しの確認">
+            <p>キャンセル待ちを取り消します。よろしいですか？</p>
+            <div className="actions">
+              <button type="button" className="button-danger" disabled={busy} onClick={() => leave.mutate()}>
+                取り消す
+              </button>
+              <button type="button" className="button-secondary" disabled={busy} onClick={() => setConfirming(false)}>
+                やめる
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="done">キャンセル待ちに登録しています。</p>
+            <p className="help">
+              空きが出たら、管理者が登録の早い順に繰り上げます。繰り上がると申し込み済みになり、メールでお知らせします。
+            </p>
+            <button type="button" className="button-secondary" disabled={busy} onClick={() => setConfirming(true)}>
+              キャンセル待ちを取り消す
+            </button>
+          </>
+        )
+      ) : (
+        <>
+          <p>定員に達したため、申し込みを締め切りました。</p>
+          <p className="help">
+            キャンセル待ちに登録すると、空きが出たときに、管理者が登録の早い順に繰り上げます。繰り上がったら、メールでお知らせします。
+          </p>
+          <button type="button" className="button-primary" disabled={busy} onClick={() => join.mutate()}>
+            キャンセル待ちに登録する
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

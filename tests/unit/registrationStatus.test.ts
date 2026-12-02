@@ -56,3 +56,14 @@ describe('中止', () => {
     expect(registrationStatus(cancelled, false, at('2026-12-06T00:00'))).toBe('cancelled');
   });
 });
+
+describe('キャンセル待ち', () => {
+  it('キャンセル待ちの人がいるあいだは、空きがあっても満員', () => {
+    expect(registrationStatus({ ...event, registrationCount: 1, waitlistCount: 1 }, false, at('2026-12-01T00:00'))).toBe('full');
+    expect(registrationStatus({ ...event, registrationCount: 1, waitlistCount: 0 }, false, at('2026-12-01T00:00'))).toBe('open');
+  });
+
+  it('定員なしのイベントは、キャンセル待ちの人数を見ない', () => {
+    expect(registrationStatus({ ...event, capacity: null, waitlistCount: 3 }, false, at('2026-12-01T00:00'))).toBe('open');
+  });
+});

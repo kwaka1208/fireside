@@ -37,6 +37,8 @@ export interface EventDoc {
   cancelled: boolean;
   /** 申込数。申込とキャンセルで ±1 する */
   registrationCount: number;
+  /** キャンセル待ちの人数。登録・取り消し・繰り上げで ±1 する。ない古いイベントは 0 人 */
+  waitlistCount?: number;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }

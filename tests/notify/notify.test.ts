@@ -404,6 +404,46 @@ describe('受付メールとリマインド', () => {
     ]);
     expect((await data('events/ev1/registrations/a'))?.confirmedAt).toBeUndefined();
   });
+
+  it('キャンセル待ちから繰り上げた申込には、繰り上がったことがわかる受付メールを送る', async () => {
+    await addEvent('ev1', { capacity: 1, registrationCount: 1 });
+    await addRegistration('ev1', 'a', { fromWaitlist: true });
+    const { sent, send } = sender();
+    await run({ send, now: before });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].mail.subject).toBe('【テストの会】キャンセル待ちから参加が決まりました：ev1 のイベント');
+    expect(sent[0].mail.text).toContain('空きが出たので、参加が決まりました');
+  });
+
+  it('キャンセル待ちの人がいるイベントに空きが出たら、管理者に 1 度だけ知らせ、満員に戻ったらまた知らせられるようにする', async () => {
+    await addEvent('ev1', { capacity: 2, registrationCount: 1, waitlistCount: 2 });
+    await addEvent('ev2', { capacity: 2, registrationCount: 2, waitlistCount: 1 });
+    await addEvent('ev3', { capacity: 2, registrationCount: 1 });
+    const first = sender();
+    const result = await run({ send: first.send, now: before });
+    const notices = first.sent.filter((s) => s.mail.subject.includes('キャンセル待ち'));
+    expect(notices.map((s) => s.to.email)).toEqual(['owner@example.org', 'admin@example.org']);
+    expect(notices[0].mail.text).toContain('■ ev1 のイベント');
+    expect(notices[0].mail.text).toContain('空き 1 人・キャンセル待ち 2 人');
+    expect(notices[0].mail.text).not.toContain('ev2');
+    expect(notices[0].mail.text).not.toContain('ev3');
+    expect(result.sent.filter((d) => d.kind === 'waitlist')).toHaveLength(2);
+    expect(await data('events/ev1')).toMatchObject({ waitlistNoticed: true });
+
+    // 次の回は送らない
+    const second = sender();
+    await run({ send: second.send, now: before });
+    expect(second.sent.filter((s) => s.mail.subject.includes('キャンセル待ち'))).toHaveLength(0);
+
+    // 繰り上げて満員に戻ったら印を外し、また空いたら知らせる
+    await db.doc('events/ev1').update({ registrationCount: 2, waitlistCount: 1 });
+    await run({ send: sender().send, now: before });
+    expect((await data('events/ev1'))?.waitlistNoticed).toBeUndefined();
+    await db.doc('events/ev1').update({ registrationCount: 1 });
+    const third = sender();
+    await run({ send: third.send, now: before });
+    expect(third.sent.filter((s) => s.mail.subject.includes('キャンセル待ち'))).toHaveLength(2);
+  });
 });
 
 describe('管理者のメール', () => {

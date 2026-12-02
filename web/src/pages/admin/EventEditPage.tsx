@@ -28,6 +28,7 @@ import { listMembers } from '@/lib/membership';
 import { adminEventsKey } from './adminEventsKey';
 import { mailsKey } from './adminKeys';
 import { Registrants } from './Registrants';
+import { Waitlist } from './Waitlist';
 
 export function EventNewPage() {
   // ?from=<イベントの ID> なら、そのイベントを複製する
@@ -180,6 +181,7 @@ function EventForm({
         </p>
       )}
       {event && <Registrants eventId={event.id} />}
+      {event && <Waitlist event={event} />}
       <form className="card" onSubmit={handleSubmit} noValidate aria-labelledby={`${formId}-title`}>
         <h2 className="card-title" id={`${formId}-title`}>
           イベントの内容

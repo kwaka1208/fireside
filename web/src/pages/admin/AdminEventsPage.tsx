@@ -87,6 +87,7 @@ function AdminEventItem({ event, newCount }: { event: EventDoc; newCount: number
         <dt>申込</dt>
         <dd>
           {event.registrationCount} 人{event.capacity === null ? '（定員なし）' : ` / 定員 ${event.capacity} 人`}
+          {event.waitlistCount ? `・キャンセル待ち ${event.waitlistCount} 人` : ''}
         </dd>
       </dl>
     </Link>
