@@ -30,6 +30,8 @@ export interface Registration {
   comment?: string;
   /** 出欠（管理者が付ける）。出席は true、欠席は false。まだ付けていなければない */
   attended?: boolean;
+  /** 参加費を集めたら true（管理者が付ける）。まだなら、ない */
+  paid?: boolean;
   /** キャンセル待ちから繰り上げた申込は true */
   fromWaitlist?: boolean;
 }

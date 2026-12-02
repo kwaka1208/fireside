@@ -124,6 +124,9 @@ export const SETTLE_MS = 60_000;
 /** 申込と掲示板の通知を、どこまで送ったか（Admin SDK だけが読み書きする。ルールではだれも読めない） */
 export const NOTIFY_STATE_PATH = 'group/notify';
 
+/** Notify が最後に動いた日時（管理者が読める。書くのは Admin SDK だけ） */
+export const HEARTBEAT_PATH = 'group/heartbeat';
+
 // gRPC の NOT_FOUND
 const NOT_FOUND = 5;
 
@@ -462,6 +465,9 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
       if (!dryRun) await record(doc.ref, 'notifiedAt');
     }
   }
+
+  // 最後に動いた日時を残す。管理者の画面が、定期実行が止まっていないか（GitHub の 60 日ルールなど）を見て知らせる
+  if (!dryRun) await db.doc(HEARTBEAT_PATH).set({ ranAt: FieldValue.serverTimestamp() });
 
   return result;
 }

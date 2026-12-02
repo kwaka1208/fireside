@@ -1,5 +1,6 @@
 // イベントの一覧（管理者）。下書きも含めて、開始日時の新しい順に並べる。
 // 前にこの一覧を見たあとの申込があるイベントには「新しい申込」を付ける。一覧を見たら、メニューの新着の数を 0 に戻す
+import { NotifyHealth } from '@/components/NotifyHealth';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -43,6 +44,7 @@ export function AdminEventsPage() {
   return (
     <main className="main">
       <h1>イベント管理</h1>
+      <NotifyHealth />
       {announceFailed && (
         <p className="error" role="alert">
           イベントは保存しましたが、お知らせのメールを作れませんでした。「メール」の画面から、宛先を選んで送ってください。

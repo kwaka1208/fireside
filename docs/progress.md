@@ -31,6 +31,11 @@
 | 8-B. デプロイの切り替え（`deploy.yml`、`notify.yml`）、旧版のデータを消すワークフロー、画面ごとのコード分割 | 完了 | `4274646` |
 | 8-C. 旧版の削除、名前の整理、README・UPDATING | 完了 | このコミット |
 
+## 集金の記録、すぐに送る手順、Notify の止まりの注意（2026-12-02、v1.11）
+
+- registrations に `paid`（true だけ。外すと消す）。管理者が申込者の一覧で付ける（出欠と同じルールで、`attended` と `paid` だけを変えられる）。名簿の印刷と CSV に「集金」の欄
+- Notify は毎回（dryRun を除く）`group/heartbeat` の `ranAt` を書く（管理者だけが読める。書くのは Admin SDK だけ）。12 時間より古いか、ないときは、イベント管理とメールの画面に注意を出す（60 日ルールで止まったときに、サイトの画面から気づけるように）
+- デプロイで `VITE_GITHUB_REPOSITORY`（`github.repository`）を埋め込み、Notify の Actions の画面へのリンクを作る。メールの画面に「すぐに送りたいとき」の手順
 ## メールの受け取り、掲示板のまとめ、イベントの話題（2026-12-02、v1.10）
 
 - members に `noAnnouncements`・`boardDigest`（本人だけが変えられる。ないときは false）。マイページの「メールの受け取り」で変える
