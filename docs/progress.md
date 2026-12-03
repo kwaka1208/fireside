@@ -31,6 +31,14 @@
 | 8-B. デプロイの切り替え（`deploy.yml`、`notify.yml`）、旧版のデータを消すワークフロー、画面ごとのコード分割 | 完了 | `4274646` |
 | 8-C. 旧版の削除、名前の整理、README・UPDATING | 完了 | このコミット |
 
+## Firestore の軽量版（2026-12-04、v1.17）
+
+- 画面のビルドでは `firebase/firestore` を `firebase/firestore/lite` に置き換える（`web/vite.config.ts` の `resolve.alias`）。ソースの import は変えない。ルールのテストは `@firebase/rules-unit-testing` が通常版の Firestore を渡すため、テストは通常版のまま動かす
+- Firebase の塊は 594KB（gzip 180KB）→ 256KB（gzip 80KB）
+- lite にないもの：`onSnapshot`（新着の知らせ `notices.ts` で使っていた）→ 開いているあいだ `NOTICE_REFETCH_MS` ごとに読み直し、自分の書き込みは書けたら手元にも反映する形にした。`getCountFromServer` → lite では `getCount`。`web/src/lib/count.ts` で、あるほうを使う
+- lite にない関数を使うとビルドが止まる。lite で画面の読み書きが動くかは `tests/lite/`（`vitest.lite.config.ts` で同じ置き換えをする）で確かめ、`npm run test:rules` の中で動かす
+- 手元で、エミュレーターと開発サーバーでログイン・グループの作成・管理画面・マイページ・掲示板を開き、エラーが出ないことを確かめた
+
 ## 大きな画面の分割（2026-12-04）
 
 - 動きは変えずに、大きくなった画面を部品ごとのファイルに分けた（関数の中身はそのまま。import だけを整理した）
