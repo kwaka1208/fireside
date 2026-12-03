@@ -31,6 +31,13 @@
 | 8-B. デプロイの切り替え（`deploy.yml`、`notify.yml`）、旧版のデータを消すワークフロー、画面ごとのコード分割 | 完了 | `4274646` |
 | 8-C. 旧版の削除、名前の整理、README・UPDATING | 完了 | このコミット |
 
+## README の分割（2026-12-04）
+
+- README が 650 行ほどになり、初めて設定する人がひるみやすかったため、利用者向けの文書を `docs/` に分けた。README には、紹介・しくみ・役割・版・更新・ライセンスと、文書の一覧を残した
+  - `docs/setup.md`（はじめる前に・セットアップ）、`docs/usage.md`（使い方）、`docs/operations.md`（メール・設定・OGP・ファビコン・運用の注意・よくあるトラブル）、`docs/development.md`（開発者向け）
+- 中身は変えていない。見出しの位置とリンク先だけを直した（README 内のアンカー、画像のパス、UPDATING.md・custom/README.md・ワークフローのメッセージ・ヘルプのコメントからの参照）
+- すべての Markdown の相対リンクとアンカーが実在することを、スクリプトで確かめた
+
 ## Firestore の軽量版（2026-12-04、v1.17）
 
 - 画面のビルドでは `firebase/firestore` を `firebase/firestore/lite` に置き換える（`web/vite.config.ts` の `resolve.alias`）。ソースの import は変えない。ルールのテストは `@firebase/rules-unit-testing` が通常版の Firestore を渡すため、テストは通常版のまま動かす
