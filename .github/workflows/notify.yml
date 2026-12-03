@@ -34,9 +34,9 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Secret の FIREBASE_SERVICE_ACCOUNT が登録されていないため、メールを送りませんでした。README のセットアップ手順を確かめてください"
+            echo "::warning::Secret の FIREBASE_SERVICE_ACCOUNT が登録されていないため、メールを送りませんでした。セットアップの手順（docs/setup.md）を確かめてください"
             echo "### セットアップが終わっていないため、メールを送りませんでした" >> "$GITHUB_STEP_SUMMARY"
-            echo "Secret の \`FIREBASE_SERVICE_ACCOUNT\` を登録すると、次の回から動きます。README のセットアップ手順を確かめてください。" >> "$GITHUB_STEP_SUMMARY"
+            echo "Secret の \`FIREBASE_SERVICE_ACCOUNT\` を登録すると、次の回から動きます。セットアップの手順（docs/setup.md）を確かめてください。" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   notify:
@@ -100,7 +100,7 @@ jobs:
             && gh api -X PATCH "repos/$REPO/git/refs/heads/$branch" -f sha="$new" --silent; then
             echo "空のコミット（$new）を足しました"
           else
-            echo "::warning::空のコミットを足せませんでした。60 日間コミットがないと Notify が止まります。README の「Notify が止まらないようにする」を見てください"
+            echo "::warning::空のコミットを足せませんでした。60 日間コミットがないと Notify が止まります。docs/operations.md の「Notify が止まらないようにする」を見てください"
           fi
 
       # あわせて、毎回ワークフロー自身を有効にし直す（念のため。止まっていたら、次に手動で動かしたときに戻る）
