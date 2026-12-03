@@ -31,6 +31,13 @@
 | 8-B. デプロイの切り替え（`deploy.yml`、`notify.yml`）、旧版のデータを消すワークフロー、画面ごとのコード分割 | 完了 | `4274646` |
 | 8-C. 旧版の削除、名前の整理、README・UPDATING | 完了 | このコミット |
 
+## 大きな画面の分割（2026-12-04）
+
+- 動きは変えずに、大きくなった画面を部品ごとのファイルに分けた（関数の中身はそのまま。import だけを整理した）
+  - `pages/MyPage.tsx` → `pages/me/`（`MailPrefs`・`Profile`・`Withdraw`・`MyEventList`）
+  - `pages/EventDetailPage.tsx` → `pages/event/`（`EventInfo`：地図・カレンダー・接続先、`RegistrationPanel`：申込・キャンセル待ち、`EventSocial`：参加者・話題）
+  - `pages/admin/EventEditPage.tsx` → `pages/admin/eventFields.tsx`（日時・定員の欄）、`pages/admin/EventDeleteSection.tsx`
+
 ## 受け取れない宛先（2026-12-04、v1.16）
 
 - SMTP サーバーが RCPT TO を 5xx で断った、または宛先の形が正しくない失敗を `RecipientError` にする（`scripts/lib/smtp.ts` の `isRecipientRejection`）。4xx・差出人・認証・接続の失敗は今までどおり
