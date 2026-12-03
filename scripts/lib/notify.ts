@@ -257,8 +257,10 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
   // 新しい申込の通知の対象にもならない
   // リマインドは、開催日を後ろにずらしたら、新しい日の前日に送り直す（wasReminded）
   const reminderHour = opts.reminderHour ?? DEFAULT_REMINDER_HOUR;
-  const events = (await db.collection('events').where('published', '==', true).get()).docs
-    .filter((e) => e.get('startAt').toMillis() > now.getTime() && e.get('cancelled') !== true)
+  // 開始前のものだけを Firestore から読む（過去のイベントは増え続けるので、毎時すべて読まない）。
+  // 公開中かどうかは読んだあとで見る（両方で絞ると複合インデックスが要るため。開始前の非公開のイベントはわずか）
+  const events = (await db.collection('events').where('startAt', '>', Timestamp.fromDate(now)).get()).docs
+    .filter((e) => e.get('published') === true && e.get('cancelled') !== true)
     .sort((a, b) => a.get('startAt').toMillis() - b.get('startAt').toMillis());
   for (const doc of events) {
     const event: EventSummary = {
@@ -441,11 +443,23 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
 
   // 問い合わせ：古い順に、送った人を除く管理者全員へ 1 通ずつ送る。返信先は送った人。
   // 申し込みの通知と同じく、1 人にでも届けば通知済みにする
-  const inquiries = (await db.collection('inquiries').orderBy('createdAt').get()).docs.filter(
-    (q) => q.get('notifiedAt') == null,
-  );
+  // 問い合わせは管理者が消すまで残るので、前の回に読み終えたところ（group/notify の inquiriesFrom）から後だけを読む。
+  // 次の回の起点は、まだ届いていないもののうち最も古いもの。なければ最後に読んだもの（ただし cutoff より前。
+  // 書き込みの確定が前後して、読んだ時点でまだ見えていなかったものを取りこぼさないように）
+  const inquiriesFrom: Timestamp | undefined = state.get('inquiriesFrom') ?? undefined;
+  const inquiryDocs = (
+    await (inquiriesFrom ? db.collection('inquiries').where('createdAt', '>=', inquiriesFrom) : db.collection('inquiries'))
+      .orderBy('createdAt')
+      .get()
+  ).docs;
+  const inquiries = inquiryDocs.filter((q) => q.get('notifiedAt') == null);
+  /** 届いていない（打ち切りで送らなかったものを含む）うち、最も古いもの */
+  let firstUndone: Timestamp | undefined;
   for (const doc of inquiries) {
-    if (result.stopped) break;
+    if (result.stopped) {
+      firstUndone ??= doc.get('createdAt');
+      break;
+    }
     const mail = inquiryMail(groupName, siteUrl, {
       realName: doc.get('realName'),
       nickname: doc.get('nickname'),
@@ -463,7 +477,12 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
     if (delivered) {
       result.notifiedInquiries++;
       if (!dryRun) await record(doc.ref, 'notifiedAt');
-    }
+    } else firstUndone ??= doc.get('createdAt');
+  }
+  if (!dryRun) {
+    const last: Timestamp | undefined = inquiryDocs.at(-1)?.get('createdAt');
+    const next = firstUndone ?? (last && last.toMillis() < cutoff.toMillis() ? last : cutoff);
+    if (!inquiriesFrom || next.toMillis() !== inquiriesFrom.toMillis()) await stateRef.set({ inquiriesFrom: next }, { merge: true });
   }
 
   // 最後に動いた日時を残す。管理者の画面が、定期実行が止まっていないか（GitHub の 60 日ルールなど）を見て知らせる
