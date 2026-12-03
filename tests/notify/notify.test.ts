@@ -7,7 +7,9 @@ import { POST_EXCERPT_LENGTH, type Mail } from '../../scripts/lib/messages';
 import {
   MAX_CONSECUTIVE_FAILURES,
   MAX_MAIL_ATTEMPTS,
+  RecipientError,
   SETTLE_MS,
+  mailErrorId,
   runNotify,
   type NotifyOptions,
   type Recipient,
@@ -56,10 +58,11 @@ async function addApplication(uid: string, extra: Record<string, unknown> = {}) 
   });
 }
 
-function sender(failFor: string[] = []) {
+function sender(failFor: string[] = [], rejected: string[] = []) {
   const sent: { to: Recipient; mail: Mail }[] = [];
   const send = async (to: Recipient, mail: Mail) => {
     if (failFor.includes(to.email)) throw new Error(`550 rejected: ${to.email}`);
+    if (rejected.includes(to.email)) throw new RecipientError(`Recipient command failed: 550 no such user`);
     sent.push({ to, mail });
   };
   return { sent, send };
@@ -584,6 +587,73 @@ describe('失敗が続いたとき', () => {
     expect(result.failed).toHaveLength(MAX_CONSECUTIVE_FAILURES);
     expect(result.stopped).toBe(true);
     for (const uid of uids) expect((await data(`members/${uid}`))?.welcomedAt).toBeUndefined();
+  });
+});
+
+describe('受け取れない宛先', () => {
+  it('記録して、連続の失敗に数えずにほかの人へ送り続け、次の回からは送らない', async () => {
+    const uids = ['m1', 'm2', 'm3', 'm4'];
+    for (const uid of uids) await addMember(uid, 'member');
+    // m1〜m3 が受け取れない。ふつうの失敗なら 3 回続いたところで止まる
+    const first = sender([], ['m1@example.org', 'm2@example.org', 'm3@example.org']);
+    const result = await run({ send: first.send });
+    expect(result.stopped).toBe(false);
+    expect(result.newMailErrors).toBe(3);
+    expect(first.sent.map((s) => s.to.email)).toEqual(['m4@example.org']);
+    const saved = await data(`mailErrors/${mailErrorId('m1@example.org')}`);
+    expect(saved).toMatchObject({ uid: 'm1', email: 'm1@example.org', error: 'Recipient command failed: 550 no such user' });
+    expect(saved?.at).toBeInstanceOf(Timestamp);
+
+    const second = sender();
+    const next = await run({ send: second.send });
+    expect(second.sent).toEqual([]);
+    expect(next.failed).toEqual([]);
+    expect(next.skipped.map((d) => d.uid)).toEqual(['m1', 'm2', 'm3']);
+  });
+
+  it('記録を消すと、次の回にまた送る', async () => {
+    await addMember('m1', 'member');
+    await run({ send: sender([], ['m1@example.org']).send });
+    await db.doc(`mailErrors/${mailErrorId('m1@example.org')}`).delete();
+
+    const retry = sender();
+    await run({ send: retry.send });
+    expect(retry.sent.map((s) => s.to.email)).toEqual(['m1@example.org']);
+  });
+
+  it('アドレスを変えた人には、新しいアドレスへ送る', async () => {
+    await addMember('m1', 'member');
+    await run({ send: sender([], ['m1@example.org']).send });
+    await db.doc('members/m1').update({ email: 'm1-new@example.org' });
+
+    const retry = sender();
+    await run({ send: retry.send });
+    expect(retry.sent.map((s) => s.to.email)).toEqual(['m1-new@example.org']);
+  });
+
+  it('大文字と小文字の違うアドレスも、同じ宛先とみなす', async () => {
+    await addMember('m1', 'member', { email: 'M1@Example.org' });
+    await db.doc(`mailErrors/${mailErrorId('m1@example.org')}`).set({ uid: 'm1', email: 'm1@example.org', error: 'x', at: nextTime() });
+    const { sent, send } = sender();
+    const result = await run({ send });
+    expect(sent).toEqual([]);
+    expect(result.skipped).toEqual([{ kind: 'welcome', uid: 'm1' }]);
+  });
+
+  it('もうメンバーでない人の記録は消す', async () => {
+    await db.doc(`mailErrors/${mailErrorId('gone@example.org')}`).set({ uid: 'gone', email: 'gone@example.org', error: 'x', at: nextTime() });
+    await run({ send: sender().send });
+    expect(await data(`mailErrors/${mailErrorId('gone@example.org')}`)).toBeUndefined();
+  });
+
+  it('dryRun では、記録済みの宛先を送らない予定として出し、記録は消さない', async () => {
+    await addMember('m1', 'member');
+    await db.doc(`mailErrors/${mailErrorId('m1@example.org')}`).set({ uid: 'm1', email: 'm1@example.org', error: 'x', at: nextTime() });
+    await db.doc(`mailErrors/${mailErrorId('gone@example.org')}`).set({ uid: 'gone', email: 'gone@example.org', error: 'x', at: nextTime() });
+    const result = await run({ dryRun: true });
+    expect(result.sent).toEqual([]);
+    expect(result.skipped).toEqual([{ kind: 'welcome', uid: 'm1' }]);
+    expect(await data(`mailErrors/${mailErrorId('gone@example.org')}`)).toBeDefined();
   });
 });
 
