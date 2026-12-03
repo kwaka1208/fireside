@@ -90,6 +90,10 @@ export interface NotifyResult {
   /** 送ったメール（dryRun では送る予定のメール） */
   sent: Delivery[];
   failed: (Delivery & { error: string })[];
+  /** 届かない宛先として記録済みのため、送らなかったもの */
+  skipped: Delivery[];
+  /** この回に、届かない宛先として新しく記録した件数 */
+  newMailErrors: number;
   /** 失敗が続いたため、途中で送信をやめた */
   stopped: boolean;
   /** 通知済みにした申し込みの件数（dryRun では通知する予定の件数） */
@@ -107,6 +111,25 @@ export interface NotifyResult {
   /** 受付メールとリマインドの対象にしたイベント（dryRun の見本に使う） */
   events: Map<string, EventSummary>;
   warnings: string[];
+}
+
+/**
+ * 宛先そのものが受け取れないとわかった送信の失敗（SMTP サーバーが RCPT TO を 5xx で断った、宛先の形が正しくない）。
+ * SMTP の設定や上限の問題ではないので、連続の失敗には数えない。その宛先は mailErrors に記録し、管理者が消すまで送らない
+ */
+export class RecipientError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RecipientError';
+  }
+}
+
+/** 届かない宛先の記録（Admin SDK だけが書く。管理者が読み、消すと次の回からまた送る） */
+export const MAIL_ERRORS_COLLECTION = 'mailErrors';
+
+/** mailErrors のドキュメントの ID。メールアドレスを小文字にし、ID に使えない / を置き換える */
+export function mailErrorId(email: string): string {
+  return email.trim().toLowerCase().replaceAll('/', '%2F');
 }
 
 /** 連続でこの回数失敗したら、SMTP の設定や上限の問題とみなして送信をやめる */
@@ -135,6 +158,8 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
   const result: NotifyResult = {
     sent: [],
     failed: [],
+    skipped: [],
+    newMailErrors: 0,
     stopped: false,
     notifiedApplications: 0,
     completedMails: 0,
@@ -146,9 +171,15 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
     warnings: [],
   };
   let consecutiveFailures = 0;
+  /** 届かない宛先（mailErrors の ID）。読むのはグループを確かめたあと */
+  const badRecipients = new Set<string>();
 
   /** 1 通送る。送れたら true */
   const deliver = async (delivery: Delivery, to: Recipient, mail: Mail): Promise<boolean> => {
+    if (badRecipients.has(mailErrorId(to.email))) {
+      result.skipped.push(delivery);
+      return false;
+    }
     if (dryRun) {
       result.sent.push(delivery);
       return true;
@@ -160,8 +191,21 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
     try {
       await opts.send(to, mail);
     } catch (e) {
-      consecutiveFailures++;
       result.failed.push({ ...delivery, error: (e as Error).message });
+      if (e instanceof RecipientError) {
+        // 宛先の問題なので、ほかの宛先への送信は続ける。この回の残りと次の回からは、管理者が記録を消すまで送らない
+        const id = mailErrorId(to.email);
+        badRecipients.add(id);
+        result.newMailErrors++;
+        await db.collection(MAIL_ERRORS_COLLECTION).doc(id).set({
+          uid: delivery.uid,
+          email: to.email,
+          error: e.message,
+          at: FieldValue.serverTimestamp(),
+        });
+      } else {
+        consecutiveFailures++;
+      }
       return false;
     }
     consecutiveFailures = 0;
@@ -183,6 +227,16 @@ export async function runNotify(opts: NotifyOptions): Promise<NotifyResult> {
 
   const members = (await db.collection('members').orderBy('joinedAt').get()).docs;
   const admins = members.filter((m) => ['owner', 'admin'].includes(m.get('role')));
+
+  // 届かない宛先の記録を読む。もうメンバーでない人の記録は、個人情報を残さないよう消す
+  const memberIds = new Set(members.map((m) => m.id));
+  for (const doc of (await db.collection(MAIL_ERRORS_COLLECTION).get()).docs) {
+    if (!memberIds.has(doc.get('uid'))) {
+      if (!dryRun) await doc.ref.delete();
+      continue;
+    }
+    badRecipients.add(doc.id);
+  }
 
   /**
    * 管理者宛てのまとめの通知を、管理者 1 人につき 1 通送る。本人が書いたもの（uid が同じもの）は、その人宛てには載せない。
