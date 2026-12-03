@@ -658,6 +658,49 @@ describe('問い合わせの通知', () => {
     const none = sender(['owner@example.org', 'admin@example.org']);
     await run({ send: none.send });
     expect((await data('inquiries/q2'))?.notifiedAt).toBeUndefined();
+
+    const retry = sender();
+    await run({ send: retry.send });
+    expect(retry.sent.map((s) => s.mail.subject)).toEqual([
+      '【テストの会】問い合わせ：次回の持ち物',
+      '【テストの会】問い合わせ：次回の持ち物',
+    ]);
+    expect((await data('inquiries/q2'))?.notifiedAt).toBeInstanceOf(Timestamp);
+  });
+
+  it('前の回に読み終えたところより前のものは、読み直さない', async () => {
+    await addInquiry('q1', 'alice');
+    const first = sender();
+    await run({ send: first.send });
+    expect(first.sent).toHaveLength(2);
+    expect((await data('group/notify'))?.inquiriesFrom).toBeInstanceOf(Timestamp);
+
+    // 起点より前の日時で、通知済みの印のないものを置く（実際には起こらないが、読んでいないことを確かめる）
+    await addInquiry('old', 'alice', { subject: '古いもの', createdAt: Timestamp.fromMillis(0) });
+    await addInquiry('q2', 'alice', { subject: '新しいもの' });
+    const second = sender();
+    await run({ send: second.send });
+    expect(second.sent.map((s) => s.mail.subject)).toEqual([
+      '【テストの会】問い合わせ：新しいもの',
+      '【テストの会】問い合わせ：新しいもの',
+    ]);
+  });
+
+  it('送信を打ち切った回は、残ったものを次の回に送る', async () => {
+    await addInquiry('q1', 'alice', { subject: '1 通目' });
+    await addInquiry('q2', 'alice', { subject: '2 通目' });
+    const broken = sender(['owner@example.org', 'admin@example.org', 'alice@example.org']);
+    const result = await run({ send: broken.send });
+    expect(result.stopped).toBe(true);
+
+    const retry = sender();
+    await run({ send: retry.send });
+    expect(retry.sent.map((s) => s.mail.subject)).toEqual([
+      '【テストの会】問い合わせ：1 通目',
+      '【テストの会】問い合わせ：1 通目',
+      '【テストの会】問い合わせ：2 通目',
+      '【テストの会】問い合わせ：2 通目',
+    ]);
   });
 
   it('送信中に削除された問い合わせは、記録できなくても止まらない', async () => {
